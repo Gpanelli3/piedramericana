@@ -41,8 +41,8 @@ export function OtsGruposAccordion({
 }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
-  /** Ventas plegadas (por defecto todas abiertas, como una planilla). */
-  const [cerradas, setCerradas] = useState<Set<string>>(new Set());
+  /** Ventas desplegadas (por defecto todas plegadas: se abre la que se toca). */
+  const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
   const [detalleOpen, setDetalleOpen] = useState(false);
   const [navIndex, setNavIndex] = useState(0);
   const allOts = grupos.flatMap((g) => g.ots);
@@ -56,10 +56,10 @@ export function OtsGruposAccordion({
     setDetalleOpen(true);
     const grupo = grupos.find((g) => g.ots.some((o) => o.orden.id === reabrirOtId));
     if (grupo) {
-      setCerradas((prev) => {
-        if (!prev.has(grupo.ventaId)) return prev;
+      setAbiertas((prev) => {
+        if (prev.has(grupo.ventaId)) return prev;
         const next = new Set(prev);
-        next.delete(grupo.ventaId);
+        next.add(grupo.ventaId);
         return next;
       });
     }
@@ -81,7 +81,7 @@ export function OtsGruposAccordion({
     <>
       <div className="space-y-3">
         {grupos.map((g) => {
-          const open = !cerradas.has(g.ventaId);
+          const open = abiertas.has(g.ventaId);
           const cant = `${g.ots.length} ${g.ots.length === 1 ? "OT" : "OTs"}`;
           // Etapas con su cantidad de OTs (p. ej. "Producción 3 · Logística 1").
           const etapas = [
@@ -116,10 +116,10 @@ export function OtsGruposAccordion({
               key={g.ventaId}
               open={open}
               onOpenChange={(next) => {
-                setCerradas((prev) => {
+                setAbiertas((prev) => {
                   const s = new Set(prev);
-                  if (next) s.delete(g.ventaId);
-                  else s.add(g.ventaId);
+                  if (next) s.add(g.ventaId);
+                  else s.delete(g.ventaId);
                   return s;
                 });
               }}
