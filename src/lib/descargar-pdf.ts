@@ -1,7 +1,6 @@
 /** Descarga un elemento HTML como PDF (sin abrir el diálogo de imprimir). */
 
-import html2canvas from "html2canvas-pro";
-import { jsPDF } from "jspdf";
+// html2canvas y jsPDF pesan cientos de KB: se descargan recién al generar el primer PDF.
 
 export function nombreArchivoPdf(base: string): string {
   const limpio = base
@@ -32,6 +31,10 @@ export async function elementoComoPdfBlob(
   elemento: HTMLElement,
   nombreArchivo: string,
 ): Promise<{ blob: Blob; filename: string }> {
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import("html2canvas-pro"),
+    import("jspdf"),
+  ]);
   const canvas = await html2canvas(elemento, {
     scale: 2,
     useCORS: true,
