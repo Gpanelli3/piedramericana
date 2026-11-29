@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -36,15 +36,32 @@ import { listEmpleados, nombreEmpleado, type EmpleadoRow } from "@/lib/empleados
 import { deleteAdelanto, listAdelantos, type AdelantoConEmpleado } from "@/lib/sueldos-api";
 import { formatFechaIso, formatPesos } from "@/lib/sueldos-calculos";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_ADELANTOS: AdelantoConEmpleado[] = [];
+const SIN_EMPLEADOS: EmpleadoRow[] = [];
 
 function metodoLabel(m: string): string {
   return m === "transferencia" ? "Transferencia" : "Efectivo";
 }
 
 export function AdelantosCatalogo() {
-  const [filas, setFilas] = useState<AdelantoConEmpleado[]>([]);
-  const [empleados, setEmpleados] = useState<EmpleadoRow[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const {
+    datos: filas,
+    cargando,
+    setDatos: setFilas,
+  } = useListaEnCache({
+    queryKey: queryKeys.adelantos,
+    queryFn: async () => datosOError(await listAdelantos(), "No se pudieron cargar los adelantos"),
+    vacio: SIN_ADELANTOS,
+  });
+  // Misma lista que Empleados (compartida en caché).
+  const { datos: empleados } = useListaEnCache({
+    queryKey: queryKeys.empleadosLista,
+    queryFn: async () => datosOError(await listEmpleados(), "No se pudieron cargar los empleados"),
+    vacio: SIN_EMPLEADOS,
+  });
   const [busqueda, setBusqueda] = useState("");
   const [filtroEmpleado, setFiltroEmpleado] = useState("todos");
   const [filtroEstado, setFiltroEstado] = useState<"pendientes" | "todos">("pendientes");
@@ -52,28 +69,6 @@ export function AdelantosCatalogo() {
   const [editando, setEditando] = useState<AdelantoConEmpleado | null>(null);
   const [aBorrar, setABorrar] = useState<AdelantoConEmpleado | null>(null);
   const [borrando, setBorrando] = useState(false);
-
-  const recargar = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setFilas([]);
-      setCargando(false);
-      return;
-    }
-    setCargando(true);
-    const [adel, emps] = await Promise.all([listAdelantos(), listEmpleados()]);
-    if (adel.error) {
-      toast.error(`No se pudieron cargar los adelantos: ${adel.error.message}`);
-      setFilas([]);
-    } else {
-      setFilas(adel.data);
-    }
-    if (!emps.error) setEmpleados(emps.data);
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar]);
 
   const filtrados = useMemo(() => {
     let list = filas;

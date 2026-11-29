@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,7 +45,11 @@ import {
   fetchBachasInventario,
   type BachaInventarioLista,
 } from "@/lib/stock-api";
-import { isSupabaseConfigured } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_BACHAS: BachaInventarioLista[] = [];
+const SIN_CLIENTES: ClientePresupuesto[] = [];
 import type { BachaOrigen } from "@/types/database";
 
 function etiquetaEstadoBacha(row: BachaInventarioLista): string {
@@ -58,13 +62,21 @@ function etiquetaEstadoBacha(row: BachaInventarioLista): string {
 const ORIGEN_TODOS = "__all__";
 
 export function BachasInventarioTab() {
-  const [rows, setRows] = useState<BachaInventarioLista[]>([]);
-  const [loading, setLoading] = useState(false);
+  const {
+    datos: rows,
+    cargando: loading,
+    recargar: reload,
+  } = useListaEnCache({
+    queryKey: queryKeys.stockBachas,
+    queryFn: () =>
+      fetchBachasInventario().catch((e: unknown) => {
+        throw new Error(e instanceof Error ? e.message : "No se pudieron cargar las bachas");
+      }),
+    vacio: SIN_BACHAS,
+  });
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [filtroOrigen, setFiltroOrigen] = useState<string>(ORIGEN_TODOS);
-  const [clientes, setClientes] = useState<ClientePresupuesto[]>([]);
-  const [clientesCargando, setClientesCargando] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [draft, setDraft] = useState({
     origen: "propia" as BachaOrigen,
@@ -78,40 +90,13 @@ export function BachasInventarioTab() {
     moneda: "ars" as "ars" | "usd",
   });
 
-  const reload = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setRows([]);
-      return;
-    }
-    setLoading(true);
-    try {
-      setRows(await fetchBachasInventario());
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudieron cargar las bachas");
-      setRows([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-
-  useEffect(() => {
-    if (!open) return;
-    let cancel = false;
-    setClientesCargando(true);
-    void listClients().then(({ data, error }) => {
-      if (cancel) return;
-      if (error) toast.error(error.message);
-      setClientes(data);
-      setClientesCargando(false);
-    });
-    return () => {
-      cancel = true;
-    };
-  }, [open]);
+  // Misma lista que el módulo Clientes (compartida en caché); se pide al abrir el alta.
+  const { datos: clientes, cargando: clientesCargando } = useListaEnCache({
+    queryKey: queryKeys.clientesLista,
+    queryFn: async () => datosOError(await listClients()),
+    vacio: SIN_CLIENTES,
+    enabled: open,
+  });
 
   const visibles = useMemo(() => {
     if (filtroOrigen === ORIGEN_TODOS) return rows;

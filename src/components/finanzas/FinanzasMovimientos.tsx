@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Download, Filter, Ban } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -42,6 +42,14 @@ import {
 } from "@/components/finanzas/finanzas-helpers";
 import { FinanzasTarjetaPendiente } from "@/components/finanzas/FinanzasTarjetaPendiente";
 import { cn } from "@/lib/utils";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+type DatosMovimientos = {
+  movimientos: MovimientoCajaRow[];
+  contrapartes: Map<string, ContraparteInfo>;
+};
+const SIN_MOVIMIENTOS: DatosMovimientos = { movimientos: [], contrapartes: new Map() };
 
 type FiltroTipo = "todos" | "ingresos" | "egresos" | "transferencias";
 
@@ -64,35 +72,33 @@ export function FinanzasMovimientos({
   cuentas,
   suppliersById,
   onAbrirMovimiento,
-  recargaKey,
   onAcreditado,
 }: Props) {
-  const [movimientos, setMovimientos] = useState<MovimientoCajaRow[]>([]);
-  const [contrapartes, setContrapartes] = useState<Map<string, ContraparteInfo>>(new Map());
-  const [cargando, setCargando] = useState(true);
   const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>("todos");
   const [filtroCuenta, setFiltroCuenta] = useState("todas");
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [mostrarFiltros, setMostrarFiltros] = useState(false);
 
-  const recargar = useCallback(async () => {
-    setCargando(true);
-    const res = await listMovimientos({
-      cuentaId: filtroCuenta === "todas" ? undefined : filtroCuenta,
-      desde: desde || undefined,
-      hasta: hasta || undefined,
-      limit: 500,
-    });
-    if (res.error) toast.error(res.error.message);
-    setMovimientos(res.data);
-    setContrapartes(await resolverContrapartesMovimientos(res.data));
-    setCargando(false);
-  }, [filtroCuenta, desde, hasta]);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar, recargaKey]);
+  // En caché por filtro; se refresca con el resto de Finanzas (clave bajo ["finanzas"]).
+  const {
+    datos: { movimientos, contrapartes },
+    cargando,
+  } = useListaEnCache({
+    queryKey: queryKeys.finanzasMovimientos(filtroCuenta, desde, hasta),
+    queryFn: async (): Promise<DatosMovimientos> => {
+      const movs = datosOError(
+        await listMovimientos({
+          cuentaId: filtroCuenta === "todas" ? undefined : filtroCuenta,
+          desde: desde || undefined,
+          hasta: hasta || undefined,
+          limit: 500,
+        }),
+      );
+      return { movimientos: movs, contrapartes: await resolverContrapartesMovimientos(movs) };
+    },
+    vacio: SIN_MOVIMIENTOS,
+  });
 
   const filtrados = useMemo(
     () => movimientos.filter((m) => coincideTipo(m, filtroTipo)),
@@ -122,7 +128,7 @@ export function FinanzasMovimientos({
 
   return (
     <div className="space-y-4">
-      <FinanzasTarjetaPendiente recargaKey={recargaKey} onAcreditado={onAcreditado} />
+      <FinanzasTarjetaPendiente onAcreditado={onAcreditado} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Tabs value={filtroTipo} onValueChange={(v) => setFiltroTipo(v as FiltroTipo)}>
           <TabsList>

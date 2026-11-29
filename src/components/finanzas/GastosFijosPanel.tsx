@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pencil, Plus, Play } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -41,34 +41,27 @@ import {
   type GastoFijoRow,
 } from "@/lib/gastos-fijos-api";
 import { formatPesos, hoyIso, parseMonto } from "@/lib/sueldos-calculos";
-import { isSupabaseConfigured } from "@/lib/supabase";
 import { METODOS_PAGO } from "@/lib/finanzas-api";
 import type { GastoFijoConcepto } from "@/types/database";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_GASTOS: GastoFijoRow[] = [];
 
 export function GastosFijosPanel({ onRegistrado }: { onRegistrado?: () => void }) {
   const { user } = useAuth();
-  const [filas, setFilas] = useState<GastoFijoRow[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const {
+    datos: filas,
+    cargando,
+    setDatos: setFilas,
+  } = useListaEnCache({
+    queryKey: queryKeys.finanzasGastosFijos,
+    queryFn: async () => datosOError(await listGastosFijos()),
+    vacio: SIN_GASTOS,
+  });
   const [abierto, setAbierto] = useState(false);
   const [editando, setEditando] = useState<GastoFijoRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-
-  const recargar = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setFilas([]);
-      setCargando(false);
-      return;
-    }
-    setCargando(true);
-    const res = await listGastosFijos();
-    if (res.error) toast.error(res.error.message);
-    else setFilas(res.data);
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar]);
 
   const registrar = async (g: GastoFijoRow) => {
     setBusyId(g.id);

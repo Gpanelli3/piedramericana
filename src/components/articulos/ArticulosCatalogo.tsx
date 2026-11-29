@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,10 @@ import {
   type ArticuloUpsertInput,
 } from "@/lib/articulos-api";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_ARTICULOS: ArticuloConPrecio[] = [];
 import type { ArticuloConPrecio } from "@/types/articulos";
 import type { UnidadArticuloDb } from "@/types/database";
 import { esArticuloCobraMaterial, esUnidadPorCantidad } from "@/lib/presupuesto-calculos";
@@ -169,8 +173,15 @@ function tiposDisponibles(unidad: UnidadArticuloDb) {
 }
 
 export function ArticulosCatalogo() {
-  const [articulos, setArticulos] = useState<ArticuloConPrecio[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const {
+    datos: articulos,
+    cargando,
+    recargar,
+  } = useListaEnCache({
+    queryKey: queryKeys.articulos,
+    queryFn: async () => datosOError(await fetchArticulos()) ?? SIN_ARTICULOS,
+    vacio: SIN_ARTICULOS,
+  });
   const [dialogAbierto, setDialogAbierto] = useState(false);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -183,27 +194,6 @@ export function ArticulosCatalogo() {
     if (tiposOk.some((t) => t.value === tipoActual)) return tipoActual;
     return tiposOk[0]?.value ?? "sin_material";
   }, [tipoActual, tiposOk]);
-
-  const recargar = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setArticulos([]);
-      setCargando(false);
-      return;
-    }
-    setCargando(true);
-    const artsRes = await fetchArticulos();
-    if (artsRes.error) {
-      toast.error(artsRes.error.message);
-      setArticulos([]);
-    } else {
-      setArticulos(artsRes.data ?? []);
-    }
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar]);
 
   const abrirNuevo = () => {
     setEditandoId(null);

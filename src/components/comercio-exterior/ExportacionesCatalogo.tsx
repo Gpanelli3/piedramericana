@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Package, Plus, Search } from "lucide-react";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -32,6 +31,10 @@ import {
   type ExportacionListRow,
 } from "@/lib/exportaciones-api";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-client";
+import { useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_EXPORTACIONES: ExportacionListRow[] = [];
 
 function fmtFecha(d: string | null) {
   if (!d) return "—";
@@ -53,35 +56,23 @@ function fmtMonto(n: number | null, moneda: string) {
 }
 
 export function ExportacionesCatalogo() {
-  const [filas, setFilas] = useState<ExportacionListRow[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const {
+    datos: filas,
+    cargando,
+    setDatos: setFilas,
+  } = useListaEnCache({
+    queryKey: queryKeys.exportaciones,
+    queryFn: () =>
+      fetchExportaciones().catch((err: unknown) => {
+        throw new Error(`No se pudieron cargar las exportaciones: ${err instanceof Error ? err.message : String(err)}`);
+      }),
+    vacio: SIN_EXPORTACIONES,
+  });
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("todos");
   const [dialogAbierto, setDialogAbierto] = useState(false);
   const [editando, setEditando] = useState<ExportacionListRow | null>(null);
   const [ficha, setFicha] = useState<ExportacionListRow | null>(null);
-
-  const recargar = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setFilas([]);
-      setCargando(false);
-      return;
-    }
-    setCargando(true);
-    try {
-      setFilas(await fetchExportaciones());
-    } catch (err) {
-      toast.error(
-        `No se pudieron cargar las exportaciones: ${err instanceof Error ? err.message : String(err)}`,
-      );
-      setFilas([]);
-    }
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar]);
 
   const stats = useMemo(() => {
     const abiertas = filas.filter((r) => r.estado !== "cobrada");

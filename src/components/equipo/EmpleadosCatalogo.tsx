@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
-import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,10 @@ import {
   type EmpleadoRow,
 } from "@/lib/empleados-api";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_EMPLEADOS: EmpleadoRow[] = [];
 
 function formatFecha(iso: string | null): string {
   if (!iso) return "—";
@@ -48,8 +52,16 @@ function nombreCompleto(e: EmpleadoRow): string {
 }
 
 export function EmpleadosCatalogo() {
-  const [filas, setFilas] = useState<EmpleadoRow[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const queryClient = useQueryClient();
+  const {
+    datos: filas,
+    cargando,
+    setDatos: setFilas,
+  } = useListaEnCache({
+    queryKey: queryKeys.empleadosLista,
+    queryFn: async () => datosOError(await listEmpleados(), "No se pudieron cargar los empleados"),
+    vacio: SIN_EMPLEADOS,
+  });
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<"activos" | "todos">("activos");
   const [dialogAbierto, setDialogAbierto] = useState(false);
@@ -57,27 +69,6 @@ export function EmpleadosCatalogo() {
   const [fichaId, setFichaId] = useState<string | null>(null);
   const [fichaAbierta, setFichaAbierta] = useState(false);
   const fichaEmpleado = fichaId ? filas.find((e) => e.id === fichaId) ?? null : null;
-
-  const recargar = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setFilas([]);
-      setCargando(false);
-      return;
-    }
-    setCargando(true);
-    const { data, error } = await listEmpleados();
-    if (error) {
-      toast.error(`No se pudieron cargar los empleados: ${error.message}`);
-      setFilas([]);
-    } else {
-      setFilas(data);
-    }
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar]);
 
   const filtrados = useMemo(() => {
     let list = filas;
@@ -126,6 +117,8 @@ export function EmpleadosCatalogo() {
         return a.nombre.localeCompare(b.nombre, "es");
       });
     });
+    // También lo usan Adelantos, Sueldos y la asignación de tareas en Planificación.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.empleados });
   };
 
   return (

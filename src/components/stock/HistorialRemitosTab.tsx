@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,8 @@ import { Separator } from "@/components/ui/separator";
 import { fetchRemitosList, fetchRemitoLines, type RemitoLineDetail, type RemitoListRow } from "@/lib/stock-api";
 import { exportRemitosCsv, exportRemitosDetalleCsv } from "@/lib/reportes-export-api";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-client";
+import { useListaEnCache } from "@/hooks/useListaEnCache";
 import { ClipboardList, Download, Printer } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -65,38 +67,35 @@ function textoMedidasLinea(l: RemitoLineDetail): string {
   return `${l.qty_slabs} × ${l.largo_cm} × ${l.ancho_cm} cm → ${formatM2Stock(m2Line(l))} m²`;
 }
 
+const SIN_REMITOS: RemitoListRow[] = [];
+
 type HistorialProps = {
   reloadToken?: number;
 };
 
 export function HistorialRemitosTab({ reloadToken = 0 }: HistorialProps) {
   const navigate = useNavigate();
-  const [rows, setRows] = useState<RemitoListRow[]>([]);
-  const [loading, setLoading] = useState(false);
+  const {
+    datos: rows,
+    cargando: loading,
+    recargar,
+  } = useListaEnCache({
+    queryKey: queryKeys.stockRemitos,
+    queryFn: fetchRemitosList,
+    vacio: SIN_REMITOS,
+  });
   const [filtro, setFiltro] = useState("");
   const [detalleRemitoId, setDetalleRemitoId] = useState<string | null>(null);
   const [detalleLines, setDetalleLines] = useState<RemitoLineDetail[]>([]);
   const [exportBusy, setExportBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setRows([]);
-      return;
-    }
-    setLoading(true);
-    try {
-      const data = await fetchRemitosList();
-      setRows(data);
-    } catch {
-      setRows([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
+  // Tras un remito nuevo (reloadToken cambia) se vuelve a pedir; al entrar ya revalida la caché.
+  const tokenPrevio = useRef(reloadToken);
   useEffect(() => {
-    void load();
-  }, [load, reloadToken]);
+    if (tokenPrevio.current === reloadToken) return;
+    tokenPrevio.current = reloadToken;
+    void recargar();
+  }, [reloadToken, recargar]);
 
   const filtradas = rows.filter((r) => {
     const q = filtro.trim().toLowerCase();

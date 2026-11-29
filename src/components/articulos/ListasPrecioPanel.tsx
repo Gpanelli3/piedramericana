@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,11 @@ import {
   type ListaPrecioUpsertInput,
   type PrecioListaMaterialRow,
 } from "@/lib/articulos-api";
-import { isSupabaseConfigured } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_LISTAS: ListaPrecioRow[] = [];
+const SIN_FILAS: PrecioListaMaterialRow[] = [];
 import type { ListaPrecioRow } from "@/types/articulos";
 
 function emptyLista(): ListaPrecioUpsertInput {
@@ -56,11 +60,27 @@ function emptyLista(): ListaPrecioUpsertInput {
 }
 
 export function ListasPrecioPanel() {
-  const [listas, setListas] = useState<ListaPrecioRow[]>([]);
+  const {
+    datos: listas,
+    cargando: cargandoListas,
+    recargar: recargarListas,
+  } = useListaEnCache({
+    queryKey: queryKeys.listasPrecio,
+    queryFn: async () => datosOError(await fetchListasPrecioTodas()) ?? SIN_LISTAS,
+    vacio: SIN_LISTAS,
+  });
   const [listaId, setListaId] = useState<string | null>(null);
-  const [filas, setFilas] = useState<PrecioListaMaterialRow[]>([]);
-  const [cargandoListas, setCargandoListas] = useState(true);
-  const [cargandoFilas, setCargandoFilas] = useState(false);
+  const {
+    datos: filas,
+    cargando: cargandoFilas,
+    recargar: recargarFilas,
+  } = useListaEnCache({
+    queryKey: queryKeys.listaPrecioFilas(listaId ?? ""),
+    queryFn: async () =>
+      datosOError(await fetchMaterialesPreciosDeLista(listaId as string)) ?? SIN_FILAS,
+    vacio: SIN_FILAS,
+    enabled: listaId != null,
+  });
   const [piedraId, setPiedraId] = useState<string | null>(null);
   const [piedraAbierta, setPiedraAbierta] = useState(false);
 
@@ -74,51 +94,14 @@ export function ListasPrecioPanel() {
     [listas, listaId],
   );
 
-  const recargarListas = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setListas([]);
-      setCargandoListas(false);
-      return;
-    }
-    setCargandoListas(true);
-    const { data, error } = await fetchListasPrecioTodas();
-    if (error) {
-      toast.error(error.message);
-      setListas([]);
-    } else {
-      const rows = data ?? [];
-      setListas(rows);
-      setListaId((prev) => {
-        if (prev && rows.some((r) => r.id === prev)) return prev;
-        return rows[0]?.id ?? null;
-      });
-    }
-    setCargandoListas(false);
-  }, []);
-
-  const recargarFilas = useCallback(async (id: string) => {
-    setCargandoFilas(true);
-    const { data, error } = await fetchMaterialesPreciosDeLista(id);
-    if (error) {
-      toast.error(error.message);
-      setFilas([]);
-    } else {
-      setFilas(data ?? []);
-    }
-    setCargandoFilas(false);
-  }, []);
-
+  // Si no hay lista elegida (o la elegida ya no existe), se toma la primera.
   useEffect(() => {
-    void recargarListas();
-  }, [recargarListas]);
+    setListaId((prev) => {
+      if (prev && listas.some((r) => r.id === prev)) return prev;
+      return listas[0]?.id ?? null;
+    });
+  }, [listas]);
 
-  useEffect(() => {
-    if (!listaId) {
-      setFilas([]);
-      return;
-    }
-    void recargarFilas(listaId);
-  }, [listaId, recargarFilas]);
 
   const abrirNuevaLista = () => {
     setEditandoId(null);
@@ -299,7 +282,7 @@ export function ListasPrecioPanel() {
         open={piedraAbierta}
         onOpenChange={setPiedraAbierta}
         onPreciosChanged={() => {
-          if (listaId) void recargarFilas(listaId);
+          if (listaId) void recargarFilas();
         }}
       />
 

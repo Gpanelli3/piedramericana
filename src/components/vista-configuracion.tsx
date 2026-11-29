@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Ban, DollarSign, Pencil, RotateCcw, ShieldCheck, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +38,11 @@ import {
   type UsuarioAdmin,
 } from "@/lib/configuracion-api";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { useQuery } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_USUARIOS: UsuarioAdmin[] = [];
 import type { RolOperativo } from "@/types/database";
 
 function fmtFechaHora(iso: string | null | undefined): string {
@@ -55,15 +60,13 @@ const etiquetaRol = (r: string) => ROLES_ASIGNABLES.find((x) => x.value === r)?.
 
 export function VistaConfiguracion() {
   const { user } = useAuth();
-  const [esAdmin, setEsAdmin] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    if (!user?.id || !isSupabaseConfigured) {
-      setEsAdmin(false);
-      return;
-    }
-    void soyAdministrador(user.id).then(setEsAdmin);
-  }, [user?.id]);
+  const adminQuery = useQuery({
+    queryKey: queryKeys.soyAdmin(user?.id ?? ""),
+    queryFn: () => soyAdministrador(user?.id as string),
+    enabled: Boolean(user?.id) && isSupabaseConfigured,
+  });
+  const esAdmin: boolean | null =
+    !user?.id || !isSupabaseConfigured ? false : (adminQuery.data ?? null);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-background">
@@ -108,22 +111,17 @@ export function VistaConfiguracion() {
 /* ─── Usuarios y permisos ─────────────────────────────────────────────── */
 
 function UsuariosPanel({ miId }: { miId: string }) {
-  const [filas, setFilas] = useState<UsuarioAdmin[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const {
+    datos: filas,
+    cargando,
+    recargar,
+  } = useListaEnCache({
+    queryKey: queryKeys.usuarios,
+    queryFn: async () => datosOError(await listarUsuarios()),
+    vacio: SIN_USUARIOS,
+  });
   const [editando, setEditando] = useState<UsuarioAdmin | null>(null);
   const [creando, setCreando] = useState(false);
-
-  const recargar = useCallback(async () => {
-    setCargando(true);
-    const { data, error } = await listarUsuarios();
-    if (error) toast.error(error.message);
-    setFilas(data);
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar]);
 
   return (
     <div className="space-y-3">

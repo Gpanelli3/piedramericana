@@ -135,7 +135,8 @@ function FinanzasShell({
   });
   const suppliersQuery = useQuery({
     queryKey: queryKeys.proveedores,
-    queryFn: () => fetchSuppliers().catch((): SupplierRow[] => []),
+    // Misma lista que el módulo Proveedores (compartida en caché).
+    queryFn: fetchSuppliers,
   });
   const saldos = saldosQuery.data ?? SIN_SALDOS;
   const cuentas = cuentasQuery.data ?? SIN_CUENTAS;

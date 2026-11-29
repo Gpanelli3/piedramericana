@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,10 @@ import {
   type IncentivoConEmpleado,
 } from "@/lib/incentivos-api";
 import { formatFechaIso, formatPesos } from "@/lib/sueldos-calculos";
-import { isSupabaseConfigured } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_INCENTIVOS: IncentivoConEmpleado[] = [];
 
 function formatMonto(n: number, moneda: string): string {
   if (moneda === "usd") return `USD ${n.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`;
@@ -39,32 +42,18 @@ function formatMonto(n: number, moneda: string): string {
 }
 
 export function IncentivosCatalogo() {
-  const [filas, setFilas] = useState<IncentivoConEmpleado[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const {
+    datos: filas,
+    cargando,
+    setDatos: setFilas,
+  } = useListaEnCache({
+    queryKey: queryKeys.incentivos,
+    queryFn: async () => datosOError(await listIncentivos()),
+    vacio: SIN_INCENTIVOS,
+  });
   const [dialogAbierto, setDialogAbierto] = useState(false);
   const [aBorrar, setABorrar] = useState<IncentivoConEmpleado | null>(null);
   const [borrando, setBorrando] = useState(false);
-
-  const recargar = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setFilas([]);
-      setCargando(false);
-      return;
-    }
-    setCargando(true);
-    const res = await listIncentivos();
-    if (res.error) {
-      toast.error(res.error.message);
-      setFilas([]);
-    } else {
-      setFilas(res.data);
-    }
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar]);
 
   const totalMes = useMemo(() => {
     const hoy = new Date();

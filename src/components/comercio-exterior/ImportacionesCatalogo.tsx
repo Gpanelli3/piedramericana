@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AlertTriangle, Plus, Search, Ship } from "lucide-react";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,6 +32,10 @@ import {
   type ImportacionListRow,
 } from "@/lib/comercio-exterior-api";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-client";
+import { useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_IMPORTACIONES: ImportacionListRow[] = [];
 
 function fmtFecha(d: string | null) {
   if (!d) return "—";
@@ -44,33 +47,23 @@ function fmtFecha(d: string | null) {
 }
 
 export function ImportacionesCatalogo() {
-  const [filas, setFilas] = useState<ImportacionListRow[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const {
+    datos: filas,
+    cargando,
+    setDatos: setFilas,
+  } = useListaEnCache({
+    queryKey: queryKeys.importaciones,
+    queryFn: () =>
+      fetchImportaciones().catch((err: unknown) => {
+        throw new Error(`No se pudieron cargar las importaciones: ${err instanceof Error ? err.message : String(err)}`);
+      }),
+    vacio: SIN_IMPORTACIONES,
+  });
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("todos");
   const [dialogAbierto, setDialogAbierto] = useState(false);
   const [editando, setEditando] = useState<ImportacionListRow | null>(null);
   const [ficha, setFicha] = useState<ImportacionListRow | null>(null);
-
-  const recargar = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setFilas([]);
-      setCargando(false);
-      return;
-    }
-    setCargando(true);
-    try {
-      setFilas(await fetchImportaciones());
-    } catch (err) {
-      toast.error(`No se pudieron cargar las importaciones: ${err instanceof Error ? err.message : String(err)}`);
-      setFilas([]);
-    }
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar]);
 
   const stats = useMemo(() => {
     const activas = filas.filter((r) => r.estado !== "en_deposito");

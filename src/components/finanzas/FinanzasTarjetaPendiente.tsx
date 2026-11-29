@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,35 +22,37 @@ import {
   type MovimientoCajaRow,
 } from "@/lib/finanzas-api";
 import { formatFechaCorta, formatMonto } from "@/components/finanzas/finanzas-helpers";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_PENDIENTES: MovimientoCajaRow[] = [];
 
 type Props = {
-  recargaKey: number;
   onAcreditado: () => void;
 };
 
-export function FinanzasTarjetaPendiente({ recargaKey, onAcreditado }: Props) {
-  const [rows, setRows] = useState<MovimientoCajaRow[]>([]);
+export function FinanzasTarjetaPendiente({ onAcreditado }: Props) {
+  // Se refresca con el resto de Finanzas (clave bajo ["finanzas"]).
+  const { datos: rows, recargar } = useListaEnCache({
+    queryKey: queryKeys.finanzasTarjetaPendiente,
+    queryFn: async () => datosOError(await listTarjetaPendiente()),
+    vacio: SIN_PENDIENTES,
+  });
   const [draft, setDraft] = useState<Record<string, { checked: boolean; monto: string }>>({});
   const [fecha, setFecha] = useState(() => new Date().toISOString().slice(0, 10));
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(true);
 
-  const recargar = useCallback(async () => {
-    const res = await listTarjetaPendiente();
-    if (res.error) toast.error(res.error.message);
-    setRows(res.data);
+  // Conserva lo tildado/editado de cada fila que sigue pendiente.
+  useEffect(() => {
     setDraft((prev) => {
       const next: Record<string, { checked: boolean; monto: string }> = {};
-      for (const row of res.data) {
+      for (const row of rows) {
         next[row.id] = prev[row.id] ?? { checked: false, monto: String(row.monto) };
       }
       return next;
     });
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar, recargaKey]);
+  }, [rows]);
 
   async function onAcreditar() {
     const seleccion = rows.filter((m) => draft[m.id]?.checked);

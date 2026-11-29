@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -34,48 +34,48 @@ import {
 } from "@/lib/sueldos-calculos";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_LIQUIDACIONES: LiquidacionConDetalle[] = [];
+
+function porNombreEmpleado(a: LiquidacionConDetalle, b: LiquidacionConDetalle): number {
+  const na = a.empleados ? nombreEmpleado(a.empleados) : "";
+  const nb = b.empleados ? nombreEmpleado(b.empleados) : "";
+  return na.localeCompare(nb, "es");
+}
 
 export function SueldosCatalogo() {
   const { user } = useAuth();
   const actual = periodoActual();
   const [mes, setMes] = useState(actual.mes);
   const [anio, setAnio] = useState(actual.anio);
-  const [filas, setFilas] = useState<LiquidacionConDetalle[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const esMesActual = mes === actual.mes && anio === actual.anio;
+  const {
+    datos: filas,
+    cargando,
+    setDatos: setFilas,
+    recargar,
+  } = useListaEnCache({
+    queryKey: queryKeys.liquidaciones(mes, anio),
+    queryFn: async () => {
+      // Sueldos automáticos: el mes en curso se arma solo (y se actualiza con adelantos nuevos).
+      if (esMesActual) {
+        const sync = await sincronizarSueldosDelMes({ mes, anio, created_by: user?.id ?? null });
+        if (sync.error) toast.error(`No se pudieron armar los sueldos del mes: ${sync.error.message}`);
+      }
+      const data = datosOError(
+        await listLiquidaciones({ mes, anio }),
+        "No se pudieron cargar las liquidaciones",
+      );
+      return [...data].sort(porNombreEmpleado);
+    },
+    vacio: SIN_LIQUIDACIONES,
+    // Armar el mes escribe en la base: no repetirlo cada vez que se vuelve a la ventana.
+    refetchOnWindowFocus: false,
+  });
   const [dialogAbierto, setDialogAbierto] = useState(false);
   const [editando, setEditando] = useState<LiquidacionConDetalle | null>(null);
-
-  const recargar = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setFilas([]);
-      setCargando(false);
-      return;
-    }
-    setCargando(true);
-    // Sueldos automáticos: el mes en curso se arma solo (y se actualiza con adelantos nuevos).
-    if (mes === actual.mes && anio === actual.anio) {
-      const sync = await sincronizarSueldosDelMes({ mes, anio, created_by: user?.id ?? null });
-      if (sync.error) toast.error(`No se pudieron armar los sueldos del mes: ${sync.error.message}`);
-    }
-    const { data, error } = await listLiquidaciones({ mes, anio });
-    if (error) {
-      toast.error(`No se pudieron cargar las liquidaciones: ${error.message}`);
-      setFilas([]);
-    } else {
-      setFilas(
-        [...data].sort((a, b) => {
-          const na = a.empleados ? nombreEmpleado(a.empleados) : "";
-          const nb = b.empleados ? nombreEmpleado(b.empleados) : "";
-          return na.localeCompare(nb, "es");
-        }),
-      );
-    }
-    setCargando(false);
-  }, [mes, anio, actual.mes, actual.anio, user?.id]);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar]);
 
   const kpis = useMemo(() => {
     const bruto = filas.reduce((s, r) => s + r.total_bruto, 0);
@@ -98,11 +98,7 @@ export function SueldosCatalogo() {
     }
     setFilas((prev) => {
       const sin = prev.filter((r) => r.id !== row.id);
-      return [...sin, row].sort((a, b) => {
-        const na = a.empleados ? nombreEmpleado(a.empleados) : "";
-        const nb = b.empleados ? nombreEmpleado(b.empleados) : "";
-        return na.localeCompare(nb, "es");
-      });
+      return [...sin, row].sort(porNombreEmpleado);
     });
   };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -34,6 +34,10 @@ import {
   formatMonto,
 } from "@/components/finanzas/finanzas-helpers";
 import { cn } from "@/lib/utils";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_RESUMEN: ResumenProveedorFinanzas[] = [];
 
 type Props = {
   cuentas: CuentaFinancieraRow[];
@@ -41,24 +45,16 @@ type Props = {
   onAbrirMovimiento: (m: MovimientoCajaRow) => void;
 };
 
-export function FinanzasProveedoresCC({ cuentas, recargaKey, onAbrirMovimiento }: Props) {
-  const [filas, setFilas] = useState<ResumenProveedorFinanzas[]>([]);
-  const [cargando, setCargando] = useState(true);
+export function FinanzasProveedoresCC({ cuentas, onAbrirMovimiento }: Props) {
+  // Se refresca con el resto de Finanzas (clave bajo ["finanzas"]).
+  const { datos: filas, cargando } = useListaEnCache({
+    queryKey: queryKeys.finanzasProveedoresCC,
+    queryFn: async () => datosOError(await resumenPorProveedor()),
+    vacio: SIN_RESUMEN,
+  });
   const [sel, setSel] = useState<ResumenProveedorFinanzas | null>(null);
   const [hist, setHist] = useState<MovimientoCajaRow[]>([]);
   const [cargandoHist, setCargandoHist] = useState(false);
-
-  const recargar = useCallback(async () => {
-    setCargando(true);
-    const res = await resumenPorProveedor();
-    if (res.error) toast.error(res.error.message);
-    setFilas(res.data);
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar, recargaKey]);
 
   useEffect(() => {
     if (!sel) {

@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -31,36 +30,29 @@ import {
   type SupplierRow,
 } from "@/lib/suppliers-api";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-client";
+import { useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_PROVEEDORES: SupplierRow[] = [];
 
 export function ProveedoresCatalogo() {
-  const [filas, setFilas] = useState<SupplierRow[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const {
+    datos: filas,
+    cargando,
+    setDatos: setFilas,
+  } = useListaEnCache({
+    queryKey: queryKeys.proveedores,
+    queryFn: () =>
+      fetchSuppliers().catch((err: unknown) => {
+        throw new Error(`No se pudieron cargar los proveedores: ${err instanceof Error ? err.message : String(err)}`);
+      }),
+    vacio: SIN_PROVEEDORES,
+  });
   const [busqueda, setBusqueda] = useState("");
   const [filtroRubro, setFiltroRubro] = useState("todos");
   const [dialogAbierto, setDialogAbierto] = useState(false);
   const [editando, setEditando] = useState<SupplierRow | null>(null);
   const [fichaAbierta, setFichaAbierta] = useState<SupplierRow | null>(null);
-
-  const recargar = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setFilas([]);
-      setCargando(false);
-      return;
-    }
-    setCargando(true);
-    try {
-      const data = await fetchSuppliers();
-      setFilas(data);
-    } catch (err) {
-      toast.error(`No se pudieron cargar los proveedores: ${err instanceof Error ? err.message : String(err)}`);
-      setFilas([]);
-    }
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar]);
 
   const filtrados = useMemo(() => {
     let list = filas;

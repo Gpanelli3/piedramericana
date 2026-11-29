@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,15 +38,25 @@ import {
   motivoRoturaVisible,
   validarRetazosEnPedazo,
 } from "@/lib/rotura-reglas";
-import { isSupabaseConfigured } from "@/lib/supabase";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_PEDAZOS: PedazoBloqueadoRow[] = [];
 import { useAuth } from "@/contexts/AuthContext";
 import { useStock } from "@/contexts/StockContext";
 
 export function PedazosBloqueadosTab() {
   const { user } = useAuth();
   const { reloadChapas } = useStock();
-  const [rows, setRows] = useState<PedazoBloqueadoRow[]>([]);
-  const [loading, setLoading] = useState(false);
+  const {
+    datos: rows,
+    cargando: loading,
+    recargar: reload,
+  } = useListaEnCache({
+    queryKey: queryKeys.stockPedazosBloqueados,
+    queryFn: async () => datosOError(await listChapasBloqueadas()),
+    vacio: SIN_PEDAZOS,
+  });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [recortar, setRecortar] = useState<PedazoBloqueadoRow | null>(null);
   const [retazos, setRetazos] = useState<Array<{ largo: string; ancho: string }>>([
@@ -55,26 +65,6 @@ export function PedazosBloqueadosTab() {
   const [reponer, setReponer] = useState<PedazoBloqueadoRow | null>(null);
   const [reemplazoId, setReemplazoId] = useState("");
   const [candidatas, setCandidatas] = useState<ChapaInventarioRow[]>([]);
-
-  const reload = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setRows([]);
-      return;
-    }
-    setLoading(true);
-    const res = await listChapasBloqueadas();
-    setLoading(false);
-    if (res.error) {
-      toast.error(res.error.message);
-      setRows([]);
-      return;
-    }
-    setRows(res.data);
-  }, []);
-
-  useEffect(() => {
-    void reload();
-  }, [reload]);
 
   const onRecortar = async () => {
     if (!recortar) return;

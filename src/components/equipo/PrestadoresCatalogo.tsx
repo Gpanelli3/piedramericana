@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -57,39 +57,35 @@ import {
   type PrestadorRow,
 } from "@/lib/prestadores-api";
 import { formatFechaIso, formatPesos, hoyIso, parseMonto } from "@/lib/sueldos-calculos";
-import { isSupabaseConfigured } from "@/lib/supabase";
 import type { PrestadorRubro } from "@/types/database";
+import { queryKeys } from "@/lib/query-client";
+import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
+
+const SIN_PRESTADORES: PrestadorRow[] = [];
+const SIN_PAGOS: PagoPrestadorConNombre[] = [];
 
 export function PrestadoresCatalogo() {
   const { user } = useAuth();
-  const [prestadores, setPrestadores] = useState<PrestadorRow[]>([]);
-  const [pagos, setPagos] = useState<PagoPrestadorConNombre[]>([]);
-  const [cargando, setCargando] = useState(true);
+  const prestadoresQ = useListaEnCache({
+    queryKey: queryKeys.prestadoresLista,
+    queryFn: async () => datosOError(await listPrestadores()),
+    vacio: SIN_PRESTADORES,
+  });
+  const pagosQ = useListaEnCache({
+    queryKey: queryKeys.prestadoresPagos,
+    queryFn: async () => datosOError(await listPagosPrestadores()),
+    vacio: SIN_PAGOS,
+  });
+  const prestadores = prestadoresQ.datos;
+  const setPrestadores = prestadoresQ.setDatos;
+  const pagos = pagosQ.datos;
+  const setPagos = pagosQ.setDatos;
+  const cargando = prestadoresQ.cargando || pagosQ.cargando;
   const [formAbierto, setFormAbierto] = useState(false);
   const [editando, setEditando] = useState<PrestadorRow | null>(null);
   const [pagoAbierto, setPagoAbierto] = useState(false);
   const [aBorrar, setABorrar] = useState<PagoPrestadorConNombre | null>(null);
   const [borrando, setBorrando] = useState(false);
-
-  const recargar = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setPrestadores([]);
-      setPagos([]);
-      setCargando(false);
-      return;
-    }
-    setCargando(true);
-    const [p, g] = await Promise.all([listPrestadores(), listPagosPrestadores()]);
-    if (p.error) toast.error(p.error.message);
-    else setPrestadores(p.data);
-    if (g.error) toast.error(g.error.message);
-    else setPagos(g.data);
-    setCargando(false);
-  }, []);
-
-  useEffect(() => {
-    void recargar();
-  }, [recargar]);
 
   return (
     <div className="space-y-4">
