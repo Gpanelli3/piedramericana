@@ -141,6 +141,24 @@ export interface Database {
         };
         Relationships: [];
       };
+      presupuesto_borradores: {
+        Row: {
+          user_id: string;
+          borrador: Json;
+          guardado_en: string;
+        };
+        Insert: {
+          user_id?: string;
+          borrador: Json;
+          guardado_en?: string;
+        };
+        Update: {
+          user_id?: string;
+          borrador?: Json;
+          guardado_en?: string;
+        };
+        Relationships: [];
+      };
       empleados: {
         Row: {
           id: string;

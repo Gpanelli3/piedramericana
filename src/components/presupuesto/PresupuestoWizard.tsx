@@ -73,11 +73,11 @@ import { PasoWizard, type EstadoPaso } from "@/components/presupuesto/wizard/Pas
 import {
   borrarBorrador,
   borradorTieneContenido,
+  buscarBorrador,
   cuandoSeGuardo,
   guardarBorrador,
-  leerBorrador,
   type BorradorPresupuesto,
-} from "@/components/presupuesto/wizard/borrador-local";
+} from "@/components/presupuesto/wizard/borrador";
 import { TarjetaResumen } from "@/components/presupuesto/wizard/TarjetaResumen";
 import { PickArticulo } from "@/components/presupuesto/wizard/fields";
 import {
@@ -371,11 +371,18 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
   /** Al retomar un borrador, abrir el primer paso que falta completar. */
   const abrirPrimerPendienteRef = useRef(false);
 
+  // Busca un presupuesto a medio cargar en esta compu y en el servidor (el más reciente).
   useEffect(() => {
     if (editando || borradorResuelto || !user?.id) return;
-    const b = leerBorrador(user.id);
-    if (b && borradorTieneContenido(b.datos)) setBorradorPendiente(b);
-    else setBorradorResuelto(true);
+    let cancelado = false;
+    void buscarBorrador(user.id).then((b) => {
+      if (cancelado) return;
+      if (b) setBorradorPendiente(b);
+      else setBorradorResuelto(true);
+    });
+    return () => {
+      cancelado = true;
+    };
   }, [editando, borradorResuelto, user?.id]);
 
   const retomarBorrador = (b: BorradorPresupuesto) => {
@@ -1181,7 +1188,7 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
         }));
       }
       if (!error && data) {
-        // Ya está en el servidor: el borrador local deja de hacer falta.
+        // Ya está guardado como presupuesto: el borrador automático deja de hacer falta.
         persistidoRef.current = true;
         borrarBorrador(user?.id);
         return { id: data.id, numero: data.numero };
@@ -1402,7 +1409,7 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
       .filter(Boolean)
       .join(" · "),
   };
-  // Guarda el progreso de un presupuesto nuevo en esta computadora.
+  // Guarda el progreso de un presupuesto nuevo (en esta compu y en el servidor).
   useEffect(() => {
     if (editando || !borradorResuelto || persistidoRef.current) return;
     const t = window.setTimeout(() => {

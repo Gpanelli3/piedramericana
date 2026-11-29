@@ -4,10 +4,13 @@ import type { LogisticaPresupuesto, OrdenTrabajoWizard } from "./types";
 /**
  * Presupuesto nuevo a medio cargar, guardado en esta computadora para poder
  * retomarlo si se cierra la pantalla sin guardar. Solo para altas, no edición.
+ * También se sube al servidor (ver `borrador.ts`) para retomarlo desde otra compu.
  */
 export type BorradorPresupuesto = {
   version: 1;
   guardadoEn: number;
+  /** Esta versión ya está en el servidor (solo en la copia local). */
+  subido?: boolean;
   /** Para el aviso de retomar. */
   resumen: { cliente: string; articulos: string[] };
   datos: {
@@ -62,6 +65,13 @@ export function guardarBorrador(
   } catch {
     // Sin espacio o almacenamiento bloqueado: el formulario sigue funcionando igual.
   }
+}
+
+/** Marca la copia local como subida, si sigue siendo la misma versión. */
+export function marcarBorradorSubido(userId: string | null | undefined, guardadoEn: number): void {
+  const b = leerBorrador(userId);
+  if (!b || b.guardadoEn !== guardadoEn) return;
+  guardarBorrador(userId, { ...b, subido: true });
 }
 
 export function borrarBorrador(userId: string | null | undefined): void {
