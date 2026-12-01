@@ -254,46 +254,71 @@ export async function fetchMedidasOt(
   otId: string,
 ): Promise<{ data: MedidasOtData | null; error: Error | null }> {
   try {
+    // OT, venta y presupuesto en un solo pedido (antes eran tres en cadena).
     const otRes = await supabase
       .from("ordenes_trabajo")
-      .select("id,venta_id,medidas_confirmadas,orden_key")
+      .select(
+        "id,venta_id,medidas_confirmadas,orden_key," +
+          "venta:ventas!ordenes_trabajo_venta_id_fkey(id,presupuesto_id,notas_medicion," +
+          "presupuesto:presupuestos!ventas_presupuesto_id_fkey(id,payload,total,moneda,nro_version))",
+      )
       .eq("id", otId)
-      .maybeSingle();
+      .maybeSingle<{
+        id: string;
+        venta_id: string | null;
+        medidas_confirmadas: boolean | null;
+        orden_key: string | null;
+        venta: {
+          id: string;
+          presupuesto_id: string | null;
+          notas_medicion: string | null;
+          presupuesto: {
+            id: string;
+            payload: unknown;
+            total: number | string | null;
+            moneda: string | null;
+            nro_version: number | null;
+          } | null;
+        } | null;
+      }>();
     if (otRes.error) return { data: null, error: new Error(otRes.error.message) };
-    if (!otRes.data?.venta_id) {
+    if (!otRes.data?.venta_id || !otRes.data.venta) {
       return { data: null, error: new Error("La OT no tiene venta asociada.") };
     }
-
-    const ventaRes = await supabase
-      .from("ventas")
-      .select("id,presupuesto_id,notas_medicion")
-      .eq("id", otRes.data.venta_id)
-      .maybeSingle();
-    if (ventaRes.error) return { data: null, error: new Error(ventaRes.error.message) };
-    if (!ventaRes.data?.presupuesto_id) {
+    const venta = otRes.data.venta;
+    if (!venta.presupuesto_id) {
       return { data: null, error: new Error("Venta sin presupuesto.") };
     }
+    const pres = venta.presupuesto;
+    if (!pres) return { data: null, error: new Error("Presupuesto no encontrado.") };
 
-    const presRes = await supabase
-      .from("presupuestos")
-      .select("id,payload,total,moneda,nro_version")
-      .eq("id", ventaRes.data.presupuesto_id)
-      .maybeSingle();
-    if (presRes.error) return { data: null, error: new Error(presRes.error.message) };
-    if (!presRes.data) return { data: null, error: new Error("Presupuesto no encontrado.") };
-
-    const payload = parsePayload(presRes.data.payload);
+    const payload = parsePayload(pres.payload);
     if (!payload) {
       return { data: null, error: new Error("Payload de presupuesto inválido.") };
     }
 
-    const arts = await fetchArticulosPorIds(articuloIdsDePayload(payload));
+    // Artículos y versión vendida (V1) en paralelo.
+    const [arts, v1Res] = await Promise.all([
+      fetchArticulosPorIds(articuloIdsDePayload(payload)),
+      fetchPayloadVentaPorPresupuestoIds([venta.presupuesto_id]),
+    ]);
     if (arts.error) return { data: null, error: arts.error };
-    const articulos = arts.data;
+    if (v1Res.error) return { data: null, error: v1Res.error };
+    let articulos = arts.data;
+    const ventaV1 = v1Res.data.get(venta.presupuesto_id)?.payload;
+    if (ventaV1) {
+      const tengo = new Set(articulos.map((a) => a.id));
+      const faltan = articuloIdsDePayload(ventaV1).filter((id) => !tengo.has(id));
+      if (faltan.length > 0) {
+        const extra = await fetchArticulosPorIds(faltan);
+        if (extra.error) return { data: null, error: extra.error };
+        articulos = [...articulos, ...extra.data];
+      }
+    }
 
     const ordenKey = (otRes.data.orden_key ?? "").trim() || null;
-    const v1Res = await fetchPayloadVentaPorPresupuestoIds([ventaRes.data.presupuesto_id]);
-    if (v1Res.error) return { data: null, error: v1Res.error };
+    const ventaRes = { data: { ...venta, presupuesto_id: venta.presupuesto_id } };
+    const presRes = { data: pres };
     const payloadVenta = v1Res.data.get(ventaRes.data.presupuesto_id)?.payload ?? payload;
     const items = itemsDesdePayload(payload, articulos, ordenKey, payloadVenta);
     const ordenesFuente =

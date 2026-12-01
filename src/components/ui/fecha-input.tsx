@@ -50,6 +50,7 @@ type FechaInputProps = {
   disabled?: boolean;
   id?: string;
   placeholder?: string;
+  "aria-label"?: string;
 };
 
 export function FechaInput({
@@ -59,6 +60,7 @@ export function FechaInput({
   disabled,
   id,
   placeholder = "dd/mm/aaaa",
+  "aria-label": ariaLabel,
 }: FechaInputProps) {
   const [text, setText] = useState(() => isoToDisplay(value));
   const [open, setOpen] = useState(false);
@@ -85,6 +87,7 @@ export function FechaInput({
     <div className="relative min-w-0">
       <Input
         id={id}
+        aria-label={ariaLabel}
         type="text"
         inputMode="numeric"
         autoComplete="off"

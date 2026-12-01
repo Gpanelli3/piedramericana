@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FechaInput } from "@/components/ui/fecha-input";
+import { HoraInput } from "@/components/ui/hora-input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -23,12 +24,13 @@ import {
   coalesceEtapaOt,
   ETAPAS_OT_ORDEN,
   fechaProgramadaInputValue,
+  fetchEntregaAgendadaOt,
   getOtSaldoVenta,
   marcarOtEntregada,
   setEtapaOt,
   setOtBloqueada,
   setOtDesbloqueada,
-  setOtFechaProgramada,
+  setFechaEntregaVenta,
   setOtNotas,
   setOtPausada,
   siguienteEtapaOt,
@@ -49,7 +51,9 @@ import {
   ChevronRight,
   FileImage,
   MapPin,
+  Pencil,
   Printer,
+  X,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -182,6 +186,12 @@ export function OtDetalleDialog({
   const { descargarRotulo, descargarPlano, rotuloBusy, planoBusy } = useAccionesRotuloOt();
   const [fechaLocal, setFechaLocal] = useState("");
   const [savingFecha, setSavingFecha] = useState(false);
+  const [editandoFecha, setEditandoFecha] = useState(false);
+  /** Fecha recién guardada, hasta que llegue la orden actualizada. */
+  const [fechaRecienGuardada, setFechaRecienGuardada] = useState<string | null>(null);
+  /** Hora de la entrega en Planificación ("HH:MM"); "" = sin hora. */
+  const [horaLocal, setHoraLocal] = useState("");
+  const [horaGuardada, setHoraGuardada] = useState("");
   const [busy, setBusy] = useState(false);
 
   const [medidaItems, setMedidaItems] = useState<MedidaItemEditable[]>([]);
@@ -246,6 +256,10 @@ export function OtDetalleDialog({
   useEffect(() => {
     if (!item || !open) return;
     setFechaLocal(fechaProgramadaInputValue(item.orden.fecha_programada));
+    setEditandoFecha(false);
+    setFechaRecienGuardada(null);
+    setHoraLocal("");
+    setHoraGuardada("");
     setMedidaItems([]);
     setSaldo(null);
     setLoadingExtra(true);
@@ -257,13 +271,20 @@ export function OtDetalleDialog({
     setEditandoEstado(false);
     const ventaId = item.ventaId;
     const otId = item.orden.id;
+    const fechaOt = fechaProgramadaInputValue(item.orden.fecha_programada);
     let cancelled = false;
     void (async () => {
-      const [medidasRes, saldoRes] = await Promise.all([
+      const [medidasRes, saldoRes, entregaRes] = await Promise.all([
         fetchMedidasOt(otId),
         getOtSaldoVenta(ventaId),
+        fetchEntregaAgendadaOt(otId),
       ]);
       if (cancelled) return;
+      // La hora solo vale si la entrega sigue en el día comprometido.
+      const entrega = entregaRes.data;
+      const hora = entrega && entrega.fecha === fechaOt ? (entrega.horaDesde ?? "") : "";
+      setHoraLocal(hora);
+      setHoraGuardada(hora);
       if (medidasRes.data) setMedidaItems(medidasRes.data.items);
       if (saldoRes.data) setSaldo(saldoRes.data);
       setLoadingExtra(false);
@@ -377,8 +398,9 @@ export function OtDetalleDialog({
     (estadoLocal === "bloqueada" &&
       (motivoLocal.trim() || "") !== (item.orden.motivo_bloqueo ?? "").trim());
 
-  const fechaGuardada = fechaProgramadaInputValue(item.orden.fecha_programada);
-  const fechaDirty = fechaLocal !== fechaGuardada;
+  const fechaGuardada =
+    fechaRecienGuardada ?? fechaProgramadaInputValue(item.orden.fecha_programada);
+  const fechaDirty = fechaLocal !== fechaGuardada || (Boolean(fechaLocal) && horaLocal !== horaGuardada);
 
   const stockPendiente =
     Boolean(item.orden.requiere_reserva_stock) ||
@@ -386,13 +408,20 @@ export function OtDetalleDialog({
 
   const onGuardarFecha = async () => {
     setSavingFecha(true);
-    const res = await setOtFechaProgramada(item.orden.id, fechaLocal || null);
+    // Sin cambio de hora no se toca: si ya estaba acomodada en Planificación, conserva su horario.
+    const hora = fechaLocal && horaLocal !== horaGuardada ? horaLocal || null : undefined;
+    const res = await setFechaEntregaVenta(item.orden.id, fechaLocal || null, hora);
     setSavingFecha(false);
     if (res.error) {
       toast.error(res.error.message);
       return;
     }
-    toast.success("Fecha actualizada.");
+    toast.success(res.data > 1 ? `Fecha actualizada en las ${res.data} OTs de la venta.` : "Fecha actualizada.");
+    setFechaRecienGuardada(fechaLocal);
+    const horaFinal = fechaLocal ? horaLocal : "";
+    setHoraLocal(horaFinal);
+    setHoraGuardada(horaFinal);
+    setEditandoFecha(false);
     refresh();
   };
 
@@ -684,12 +713,19 @@ export function OtDetalleDialog({
                       {item.vendedorLabel?.trim() || "—"}
                     </DatoFila>
                     <DatoFila label="Entrega comprometida">
-                      {!done ? (
-                        <div className="flex items-center justify-end gap-1.5">
+                      {!done && editandoFecha ? (
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <FechaInput
                             className="h-8 max-w-[11rem] text-xs"
                             value={fechaLocal}
                             onChange={setFechaLocal}
+                          />
+                          <HoraInput
+                            className="h-8 w-[6.5rem] text-xs"
+                            aria-label="Hora de entrega"
+                            value={horaLocal}
+                            disabled={!fechaLocal || savingFecha}
+                            onChange={setHoraLocal}
                           />
                           {fechaDirty ? (
                             <Button
@@ -703,6 +739,38 @@ export function OtDetalleDialog({
                               Guardar
                             </Button>
                           ) : null}
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-muted-foreground"
+                            aria-label="Cancelar edición de fecha"
+                            disabled={savingFecha}
+                            onClick={() => {
+                              setFechaLocal(fechaGuardada);
+                              setHoraLocal(horaGuardada);
+                              setEditandoFecha(false);
+                            }}
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      ) : !done ? (
+                        <div className="flex items-center justify-end gap-1.5">
+                          <span className="tabular-nums">
+                            {formatFechaCorta(fechaGuardada)}
+                            {fechaGuardada && horaGuardada ? ` · ${horaGuardada} h` : ""}
+                          </span>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-muted-foreground"
+                            aria-label="Editar fecha de entrega"
+                            onClick={() => setEditandoFecha(true)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
                         </div>
                       ) : (
                         <span className="tabular-nums">

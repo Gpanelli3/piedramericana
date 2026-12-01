@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   avisoPromesa,
+  choquesDePersonas,
   claveDia,
   compararEventosDelDia,
   contarEntregasSinMarcar,
@@ -9,6 +10,7 @@ import {
   motivoNoTildarEntrega,
   promesaVencida,
   puedeTildarEntrega,
+  textoChoque,
   tipoEntregaDesdePayload,
   tipoEntregaDesdeServicios,
   validarHorario,
@@ -159,5 +161,48 @@ describe("compararEventosDelDia", () => {
 describe("claveDia", () => {
   it("usa la fecha local", () => {
     expect(claveDia(new Date(2026, 10, 3, 23, 30))).toBe("2026-11-03");
+  });
+});
+
+describe("choquesDePersonas", () => {
+  const ana = { id: "a", nombre: "Ana" };
+  const luis = { id: "l", nombre: "Luis" };
+  const ev = (
+    id: string,
+    desde: string | null,
+    hasta: string | null,
+    empleados: { id: string; nombre: string }[],
+    extra: Partial<{ fecha: string; estado: string }> = {},
+  ) => ({ id, fecha: "2026-12-02", estado: "pendiente", hora_desde: desde, hora_hasta: hasta, empleados, ...extra });
+
+  it("misma persona en dos trabajos superpuestos", () => {
+    const r = choquesDePersonas([ev("1", "09:00", "11:00", [ana]), ev("2", "10:00", "12:00", [ana, luis])]);
+    expect(r.get("1")).toEqual(["Ana"]);
+    expect(r.get("2")).toEqual(["Ana"]);
+  });
+
+  it("gente distinta a la misma hora no es choque", () => {
+    const r = choquesDePersonas([ev("1", "09:00", "11:00", [ana]), ev("2", "09:00", "11:00", [luis])]);
+    expect(r.size).toBe(0);
+  });
+
+  it("uno termina cuando empieza el otro: no se pisan", () => {
+    const r = choquesDePersonas([ev("1", "09:00", "11:00", [ana]), ev("2", "11:00", "12:00", [ana])]);
+    expect(r.size).toBe(0);
+  });
+
+  it("otro día, sin hora o ya hecho: no cuenta", () => {
+    const r = choquesDePersonas([
+      ev("1", "09:00", "11:00", [ana]),
+      ev("2", "10:00", "11:00", [ana], { fecha: "2026-12-03" }),
+      ev("3", null, null, [ana]),
+      ev("4", "10:00", "11:00", [ana], { estado: "hecho" }),
+    ]);
+    expect(r.size).toBe(0);
+  });
+
+  it("texto del aviso", () => {
+    expect(textoChoque(["Ana"])).toBe("Ana ya tiene otro trabajo a esa hora.");
+    expect(textoChoque(["Ana", "Luis"])).toBe("Ana y Luis ya tienen otro trabajo a esa hora.");
   });
 });

@@ -22,7 +22,11 @@ import type {
 } from "@/types/database";
 import type { PresupuestoPayloadV1 } from "@/types/presupuesto-payload";
 import { hydratePresupuestoPayloadV1, isPresupuestoPayloadV1 } from "@/types/presupuesto-payload";
-import { tipoEntregaDesdePayload } from "@/lib/planificacion-reglas";
+import {
+  horaHastaPorDefecto,
+  tipoEntregaDesdePayload,
+  validarHorario,
+} from "@/lib/planificacion-reglas";
 import {
   camposRequisitoBacha,
   esBloqueoPorBacha,
@@ -410,6 +414,45 @@ async function sincronizarBachaEnOtsExistentes(
   return null;
 }
 
+/**
+ * Medición con fecha cargada en el presupuesto: queda en Planificación ese día (a esa hora y con
+ * quién mide, si se cargaron). Si falla, la medición sigue en "Por agendar"; no corta la seña.
+ */
+async function agendarVisitaMedicion(opts: {
+  medicionId: string;
+  ventaId: string;
+  fecha: string;
+  hora?: string | null;
+  medidorId?: string | null;
+  usuarioId: string | null;
+}): Promise<void> {
+  const v = validarHorario(opts.hora, null);
+  const horaDesde = v.ok ? v.horaDesde : null;
+  const ins = await supabase
+    .from("planificacion_eventos")
+    .insert({
+      tipo: "medicion",
+      medicion_id: opts.medicionId,
+      venta_id: opts.ventaId,
+      fecha: opts.fecha,
+      hora_desde: horaDesde,
+      hora_hasta: horaDesde ? horaHastaPorDefecto(horaDesde, "medicion") : null,
+      created_by: opts.usuarioId,
+    })
+    .select("id")
+    .single();
+  if (ins.error) {
+    console.warn("No se pudo agendar la medición:", ins.error.message);
+    return;
+  }
+  const medidor = (opts.medidorId ?? "").trim();
+  if (!medidor) return;
+  const emp = await supabase
+    .from("planificacion_evento_empleados")
+    .insert({ evento_id: ins.data.id, empleado_id: medidor });
+  if (emp.error) console.warn("No se pudo asignar quién mide:", emp.error.message);
+}
+
 async function crearJobOtSiAusente(opts: {
   ventaId: string;
   presupuestoNumero: string;
@@ -521,7 +564,10 @@ async function crearJobOtSiAusente(opts: {
           },
         ];
 
-  const ins = await supabase.from("ordenes_trabajo").insert(filas).select("id,orden_key");
+  const ins = await supabase
+    .from("ordenes_trabajo")
+    .insert(filas)
+    .select("id,orden_key,fecha_programada");
   if (ins.error) return { ...empty, error: new Error(ins.error.message) };
   const created = ins.data ?? [];
   const otByOrdenKey: Record<string, string> = {};
@@ -529,6 +575,26 @@ async function crearJobOtSiAusente(opts: {
     if (r.orden_key) otByOrdenKey[r.orden_key] = r.id;
   }
   const otIds = created.map((r) => r.id);
+
+  // Con fecha de entrega cargada en el presupuesto, la venta ya queda en Planificación ese día
+  // (y a esa hora si la pusieron). Después la pueden mover como cualquier entrega.
+  const v = validarHorario(parsed?.logistica?.horaEntrega, null);
+  const horaDesde = v.ok ? v.horaDesde : null;
+  const eventos = created
+    .filter((r) => r.fecha_programada && r.fecha_programada.length >= 10)
+    .map((r) => ({
+      tipo: "entrega" as const,
+      ot_id: r.id,
+      venta_id: opts.ventaId,
+      fecha: (r.fecha_programada as string).slice(0, 10),
+      hora_desde: horaDesde,
+      hora_hasta: horaDesde ? horaHastaPorDefecto(horaDesde, "entrega") : null,
+    }));
+  if (eventos.length > 0) {
+    const ev = await supabase.from("planificacion_eventos").insert(eventos);
+    // Las OTs ya están creadas: si falla el agendado quedan en "Por agendar", no se corta la venta.
+    if (ev.error) console.warn("No se pudo agendar la entrega de la venta:", ev.error.message);
+  }
   return { otId: otIds[0] ?? null, otIds, otByOrdenKey, error: null };
 }
 
@@ -887,11 +953,24 @@ export async function registrarPagoSena(opts: {
   const med = await getOrCreateMedicion(opts.presupuestoId);
   if (med.error) return { error: med.error, otId: otRes.otId };
   if (med.data?.estado === "sin_solicitar") {
+    const logistica = parsePayload(presCast.payload as Json)?.logistica;
+    const fechaMedicion = (logistica?.fechaMedicion ?? "").trim().slice(0, 10) || null;
     const sol = await solicitarMedicion({
       presupuestoId: opts.presupuestoId,
+      fechaProgramada: fechaMedicion,
       usuarioId: opts.created_by ?? null,
     });
     if (sol.error) return { error: sol.error, otId: otRes.otId };
+    if (fechaMedicion && sol.data) {
+      await agendarVisitaMedicion({
+        medicionId: sol.data.id,
+        ventaId: venta.id,
+        fecha: fechaMedicion,
+        hora: logistica?.horaMedicion,
+        medidorId: logistica?.medidorId,
+        usuarioId: opts.created_by ?? null,
+      });
+    }
   }
 
   if (!otRes.otId) return { error: null, otId: null };

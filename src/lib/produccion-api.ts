@@ -11,6 +11,12 @@ import { bloquearChapaPorRotura, crearPedazoBloqueadoDePieza, bajaChapaPorRotura
 import { confirmarCorteDeOt, sincronizarPlanCorteOt } from "@/lib/plan-corte-stock";
 import { evaluarEnvioAProduccion } from "@/lib/medicion-api";
 import { motivoBloqueoEnvio } from "@/lib/medicion-reglas";
+import {
+  horaDesdeMinutos,
+  horaHastaPorDefecto,
+  minutosDesdeHora,
+  validarHorario,
+} from "@/lib/planificacion-reglas";
 import type {
   Database,
   EtapaOtKanban,
@@ -42,7 +48,14 @@ export type OtProduccionItem = {
   m2Significativo: boolean;
   vendedorLabel: string;
   direccionObra: string;
+  /** Referencia de la obra cargada en el presupuesto (lote, manzana, cómo llegar). */
+  referenciaObra: string;
+  /** Ubicación de la obra marcada en el presupuesto (null si no se cargó). */
+  obraLat: number | null;
+  obraLng: number | null;
   telefono: string;
+  /** Persona de contacto del presupuesto. */
+  contacto: string;
   esReposicion: boolean;
   otOrigenTitulo: string | null;
 };
@@ -124,6 +137,28 @@ function direccionDesdePresupuesto(pres: OtKanbanFuentePayload | null, ordenKey?
   const ot =
     (ordenKey ? p.ordenes?.find((o) => o.key === ordenKey) : null) ?? p.ordenes?.[0];
   return direccionDesdeOrden(ot);
+}
+
+function coordsDesdePresupuesto(
+  pres: OtKanbanFuentePayload | null,
+  ordenKey?: string | null,
+): { lat: number | null; lng: number | null } {
+  const p = parsePayload((pres?.payload ?? null) as Json);
+  const ot = (ordenKey ? p?.ordenes?.find((o) => o.key === ordenKey) : null) ?? p?.ordenes?.[0];
+  const lat = typeof ot?.obraLat === "number" ? ot.obraLat : null;
+  const lng = typeof ot?.obraLng === "number" ? ot.obraLng : null;
+  return lat !== null && lng !== null ? { lat, lng } : { lat: null, lng: null };
+}
+
+function referenciaDesdePresupuesto(pres: OtKanbanFuentePayload | null, ordenKey?: string | null): string {
+  const p = parsePayload((pres?.payload ?? null) as Json);
+  const ot = (ordenKey ? p?.ordenes?.find((o) => o.key === ordenKey) : null) ?? p?.ordenes?.[0];
+  return ot?.referenciaObra?.trim() ?? "";
+}
+
+function contactoDesdePresupuesto(pres: OtKanbanFuentePayload | null): string {
+  const p = parsePayload((pres?.payload ?? null) as Json);
+  return p?.contacto?.trim() ?? "";
 }
 
 function telefonoDesdePresupuesto(pres: OtKanbanFuentePayload | null): string {
@@ -220,6 +255,7 @@ export async function enrichOts(
     const trio = trioDeOt(orden, triosRes.data, presupuesto?.id ?? venta?.presupuesto_id ?? null);
     const m2Display =
       trio.obra > 0 || trio.venta > 0 ? `${formatMetraje(trio.obra)} m²` : labels.m2Display;
+    const coords = coordsDesdePresupuesto(presupuesto, ordenKey);
     return {
       orden,
       ventaId: venta?.id ?? orden.venta_id,
@@ -235,7 +271,11 @@ export async function enrichOts(
       m2Significativo: m2CambioSignificativo(trio.venta, trio.obra),
       vendedorLabel: labels.vendedorLabel,
       direccionObra: direccionDesdePresupuesto(presupuesto, ordenKey),
+      referenciaObra: referenciaDesdePresupuesto(presupuesto, ordenKey),
+      obraLat: coords.lat,
+      obraLng: coords.lng,
       telefono: telefonoDesdePresupuesto(presupuesto),
+      contacto: contactoDesdePresupuesto(presupuesto),
       esReposicion: orden.tipo === "reposicion",
       otOrigenTitulo: orden.ot_origen_id
         ? origenTituloById.get(orden.ot_origen_id) ?? null
@@ -486,53 +526,133 @@ export async function setOtPausada(
   return persistJobOtProduccion({ ordenTrabajoId: otId, patch: { pausada } });
 }
 
-export async function setOtFechaProgramada(
+/** Entrega pendiente de la OT en Planificación (día y hora de inicio, "HH:MM" o null = sin hora). */
+export async function fetchEntregaAgendadaOt(
+  otId: string,
+): Promise<{ data: { fecha: string; horaDesde: string | null } | null; error: Error | null }> {
+  const { data, error } = await supabase
+    .from("planificacion_eventos")
+    .select("fecha,hora_desde")
+    .eq("tipo", "entrega")
+    .eq("estado", "pendiente")
+    .eq("ot_id", otId)
+    .maybeSingle();
+  if (error) return { data: null, error: new Error(error.message) };
+  if (!data) return { data: null, error: null };
+  return { data: { fecha: data.fecha, horaDesde: data.hora_desde ? data.hora_desde.slice(0, 5) : null }, error: null };
+}
+
+/**
+ * Guarda la entrega comprometida de toda la venta (la venta se entrega completa, una vez
+ * terminada): aplica a todas sus OTs activas y las deja en Planificación ese día.
+ * `horaDesde`: "HH:MM" las acomoda a esa hora, null las deja "sin hora", undefined no toca la hora.
+ * Devuelve cuántas OTs se actualizaron.
+ */
+export async function setFechaEntregaVenta(
   otId: string,
   fecha: string | null,
-): Promise<{ error: Error | null }> {
+  horaDesde?: string | null,
+): Promise<{ data: number; error: Error | null }> {
+  let hora: string | null | undefined = undefined;
+  if (horaDesde !== undefined) {
+    const v = validarHorario(horaDesde, null);
+    if (!v.ok) return { data: 0, error: new Error(v.error) };
+    hora = v.horaDesde;
+  }
   let value: string | null = null;
   if (fecha && fecha.trim()) {
     const day = fecha.trim().slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
-      return { error: new Error("Fecha inválida.") };
+      return { data: 0, error: new Error("Fecha inválida.") };
     }
     value = `${day}T12:00:00.000Z`;
   }
-  const now = new Date().toISOString();
-  const { data: ot, error } = await supabase
+
+  const { data: ot, error: e1 } = await supabase
     .from("ordenes_trabajo")
-    .update({ fecha_programada: value, actualizado_en: now })
-    .eq("id", otId)
     .select("id,venta_id,estado")
+    .eq("id", otId)
     .maybeSingle();
-  if (error) return { error: new Error(error.message) };
-  if (!value || !ot || ot.estado === "done" || ot.estado === "cancelled") return { error: null };
-  return sincronizarEntregaPlanificada(ot.id, ot.venta_id, value.slice(0, 10));
+  if (e1) return { data: 0, error: new Error(e1.message) };
+  if (!ot) return { data: 0, error: new Error("No se encontró la OT.") };
+
+  let ots = [ot];
+  if (ot.venta_id) {
+    const { data: hermanas, error: e2 } = await supabase
+      .from("ordenes_trabajo")
+      .select("id,venta_id,estado")
+      .eq("venta_id", ot.venta_id)
+      .neq("estado", "done")
+      .neq("estado", "cancelled");
+    if (e2) return { data: 0, error: new Error(e2.message) };
+    ots = [ot, ...(hermanas ?? []).filter((o) => o.id !== ot.id)];
+  }
+
+  const { error: e3 } = await supabase
+    .from("ordenes_trabajo")
+    .update({ fecha_programada: value, actualizado_en: new Date().toISOString() })
+    .in(
+      "id",
+      ots.map((o) => o.id),
+    );
+  if (e3) return { data: 0, error: new Error(e3.message) };
+  if (!value) return { data: ots.length, error: null };
+
+  for (const o of ots) {
+    if (o.estado === "done" || o.estado === "cancelled") continue;
+    const r = await sincronizarEntregaPlanificada(o.id, o.venta_id, value.slice(0, 10), hora);
+    if (r.error) return { data: ots.length, error: r.error };
+  }
+  return { data: ots.length, error: null };
+}
+
+/** Hora de fin para un nuevo inicio: conserva la duración anterior o usa la del tipo entrega. */
+function horaHastaEntrega(
+  desdeAnterior: string | null,
+  hastaAnterior: string | null,
+  nuevoDesde: string,
+): string | null {
+  const ini = minutosDesdeHora(desdeAnterior);
+  const fin = minutosDesdeHora(hastaAnterior);
+  const nuevo = minutosDesdeHora(nuevoDesde);
+  if (ini !== null && fin !== null && fin > ini && nuevo !== null) {
+    return horaDesdeMinutos(Math.min(nuevo + (fin - ini), 23 * 60 + 59));
+  }
+  return horaHastaPorDefecto(nuevoDesde, "entrega");
 }
 
 /**
- * La entrega comprometida aparece en Planificación ese día, "sin hora", para acomodarle el horario.
- * Si ya estaba agendada, se mueve al nuevo día y conserva el horario.
+ * La entrega comprometida aparece en Planificación ese día. Con `hora` queda en ese horario;
+ * sin ella, "sin hora" para acomodarla. Si ya estaba agendada, se mueve al nuevo día y,
+ * si no se pasa `hora` (undefined), conserva el horario.
  */
 async function sincronizarEntregaPlanificada(
   otId: string,
   ventaId: string | null,
   dia: string,
+  hora?: string | null,
 ): Promise<{ error: Error | null }> {
   const { data: existente, error: e1 } = await supabase
     .from("planificacion_eventos")
-    .select("id,fecha")
+    .select("id,fecha,hora_desde,hora_hasta")
     .eq("tipo", "entrega")
     .eq("estado", "pendiente")
     .eq("ot_id", otId)
     .maybeSingle();
   if (e1) return { error: new Error(e1.message) };
   if (existente) {
-    if (existente.fecha === dia) return { error: null };
-    const { error } = await supabase
-      .from("planificacion_eventos")
-      .update({ fecha: dia, updated_at: new Date().toISOString() })
-      .eq("id", existente.id);
+    const desdeActual = existente.hora_desde ? existente.hora_desde.slice(0, 5) : null;
+    const cambiaHora = hora !== undefined && hora !== desdeActual;
+    if (existente.fecha === dia && !cambiaHora) return { error: null };
+    const patch: Database["public"]["Tables"]["planificacion_eventos"]["Update"] = {
+      fecha: dia,
+      updated_at: new Date().toISOString(),
+    };
+    if (cambiaHora) {
+      patch.hora_desde = hora;
+      patch.hora_hasta = hora ? horaHastaEntrega(existente.hora_desde, existente.hora_hasta, hora) : null;
+    }
+    const { error } = await supabase.from("planificacion_eventos").update(patch).eq("id", existente.id);
     return { error: error ? new Error(error.message) : null };
   }
   const { error } = await supabase.from("planificacion_eventos").insert({
@@ -540,8 +660,8 @@ async function sincronizarEntregaPlanificada(
     ot_id: otId,
     venta_id: ventaId,
     fecha: dia,
-    hora_desde: null,
-    hora_hasta: null,
+    hora_desde: hora ?? null,
+    hora_hasta: hora ? horaHastaPorDefecto(hora, "entrega") : null,
   });
   return { error: error ? new Error(error.message) : null };
 }
@@ -998,30 +1118,22 @@ export async function getOtSaldoVenta(
 ): Promise<{ data: OtSaldoVenta | null; error: Error | null }> {
   if (!ventaId) return { data: null, error: null };
 
-  const ventaRes = await supabase
-    .from("ventas")
-    .select("presupuesto_id")
-    .eq("id", ventaId)
-    .maybeSingle();
+  // Total del presupuesto y pagos a la vez (antes eran tres pedidos en cadena).
+  const [ventaRes, pagosRes] = await Promise.all([
+    supabase
+      .from("ventas")
+      .select("presupuesto:presupuestos!ventas_presupuesto_id_fkey(total,moneda)")
+      .eq("id", ventaId)
+      .maybeSingle<{ presupuesto: { total: number | string | null; moneda: string | null } | null }>(),
+    supabase.from("ventas_pagos").select("monto,moneda").eq("venta_id", ventaId),
+  ]);
   if (ventaRes.error) return { data: null, error: new Error(ventaRes.error.message) };
-  if (!ventaRes.data?.presupuesto_id) return { data: null, error: null };
-
-  const presRes = await supabase
-    .from("presupuestos")
-    .select("total,moneda")
-    .eq("id", ventaRes.data.presupuesto_id)
-    .maybeSingle();
-  if (presRes.error) return { data: null, error: new Error(presRes.error.message) };
-  if (!presRes.data) return { data: null, error: null };
-
-  const total = Number(presRes.data.total ?? 0);
-  const moneda = (presRes.data.moneda ?? "ars") as "ars" | "usd";
-
-  const pagosRes = await supabase
-    .from("ventas_pagos")
-    .select("monto,moneda")
-    .eq("venta_id", ventaId);
   if (pagosRes.error) return { data: null, error: new Error(pagosRes.error.message) };
+  const pres = ventaRes.data?.presupuesto;
+  if (!pres) return { data: null, error: null };
+
+  const total = Number(pres.total ?? 0);
+  const moneda = (pres.moneda ?? "ars") as "ars" | "usd";
 
   let cobrado = 0;
   for (const p of pagosRes.data ?? []) {

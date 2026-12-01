@@ -611,6 +611,10 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
       setLogistica({
         fechaCoord: payload.logistica?.fechaCoord ?? "",
         fechaEntrega: payload.logistica?.fechaEntrega ?? "",
+        horaEntrega: payload.logistica?.horaEntrega ?? "",
+        fechaMedicion: payload.logistica?.fechaMedicion ?? "",
+        horaMedicion: payload.logistica?.horaMedicion ?? "",
+        medidorId: payload.logistica?.medidorId ?? "",
         observacion: payload.logistica?.observacion ?? "",
       });
       setMMedicionGlobal(Boolean(payload.mMedicionGlobal));
@@ -1855,6 +1859,8 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
                 setObsServiciosMec={setObsServiciosMec}
                 mecExcluidoTodasOts={mecExcluidoTodasOts}
                 importeFaltante={faltantes?.mecImporte}
+                logistica={logistica}
+                setLogistica={setLogistica}
               />
             </PasoWizard>
             <ObservacionesGenerales obsCabecera={obsCabecera} setObsCabecera={setObsCabecera} />

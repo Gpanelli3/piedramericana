@@ -24,6 +24,8 @@ export type AccionesEvento = {
   onDesagendar: (ev: PlanEvento) => void;
   onVer: (ev: PlanEvento) => void;
   onEditar: (ev: PlanEvento) => void;
+  /** Por evento: personas que ya tienen otro trabajo a esa hora. */
+  choques?: Map<string, string[]>;
 };
 
 const HORAS = Array.from({ length: HORA_FIN - HORA_INICIO }, (_, i) => HORA_INICIO + i);

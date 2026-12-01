@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { FechaInput } from "@/components/ui/fecha-input";
+import { HoraInput } from "@/components/ui/hora-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -175,33 +177,28 @@ export function EventoDialog({ open, onOpenChange, evento, fechaInicial, emplead
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="plan-fecha">Fecha</Label>
-              <Input
+              <FechaInput
                 id="plan-fecha"
-                type="date"
                 value={fecha}
-                onChange={(e) => setFecha(e.target.value)}
+                onChange={setFecha}
                 disabled={!editable}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="plan-desde">Desde</Label>
-              <Input
+              <HoraInput
                 id="plan-desde"
-                type="time"
-                step={900}
                 value={desde}
-                onChange={(e) => onCambiarDesde(e.target.value)}
+                onChange={onCambiarDesde}
                 disabled={!editable}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="plan-hasta">Hasta</Label>
-              <Input
+              <HoraInput
                 id="plan-hasta"
-                type="time"
-                step={900}
                 value={hasta}
-                onChange={(e) => setHasta(e.target.value)}
+                onChange={setHasta}
                 disabled={!editable || !desde}
               />
             </div>

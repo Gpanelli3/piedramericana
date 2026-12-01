@@ -14,6 +14,13 @@ export function etiquetaTipoColocacion(v: string): string {
 export type LogisticaPresupuesto = {
   fechaCoord: string;
   fechaEntrega: string;
+  /** Hora de entrega "HH:MM" (opcional). */
+  horaEntrega?: string;
+  /** Visita de medición (opcional): al registrar la seña queda agendada en Planificación. */
+  fechaMedicion?: string;
+  horaMedicion?: string;
+  /** Empleado que va a medir. */
+  medidorId?: string;
   observacion: string;
 };
 

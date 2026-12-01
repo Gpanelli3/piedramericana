@@ -11,13 +11,14 @@ export const PASO_MIN = 30;
 
 export const COLOR_TIPO_ENTREGA: Record<TipoEntregaOt, { punto: string; borde: string; chip: string }> = {
   retira: {
-    punto: "bg-slate-500",
-    borde: "border-l-slate-500",
-    chip: "border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200",
+    // Gris claro y azul vivo: bien distintos entre sí y del naranja de colocación.
+    punto: "bg-stone-400",
+    borde: "border-l-stone-400",
+    chip: "border-stone-300 bg-stone-50 text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200",
   },
   logistica: {
-    punto: "bg-blue-900 dark:bg-blue-400",
-    borde: "border-l-blue-900 dark:border-l-blue-400",
+    punto: "bg-blue-500",
+    borde: "border-l-blue-500",
     chip: "border-blue-300 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200",
   },
   colocacion: {

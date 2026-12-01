@@ -95,9 +95,6 @@ export function LoginPage() {
             {busy ? "Entrando…" : "Entrar"}
           </button>
         </form>
-        <p className="mt-5 text-center text-xs text-muted-foreground/70">
-          Solo entran usuarios dados de alta en el sistema.
-        </p>
       </div>
     </div>
   );

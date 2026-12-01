@@ -1,8 +1,13 @@
 "use client";
 
-import { CircleCheck, Eye, MapPin, Phone, Ruler, Truck, Undo2, Users, X, ClipboardList } from "lucide-react";
+import { CircleCheck, MapPin, Phone, Ruler, Truck, TriangleAlert, Undo2, Users, X, ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { coalesceTipoEntrega, etiquetaTipoEntrega, motivoNoTildarEntrega } from "@/lib/planificacion-reglas";
+import {
+  coalesceTipoEntrega,
+  etiquetaTipoEntrega,
+  motivoNoTildarEntrega,
+  textoChoque,
+} from "@/lib/planificacion-reglas";
 import type { PlanEvento } from "@/lib/planificacion-api";
 import { otTituloDisplay } from "@/components/produccion/ot-ui";
 import {
@@ -25,6 +30,8 @@ type Props = {
   onEditar: (ev: PlanEvento) => void;
   /** Vista Equipos: empleado de la columna donde se dibuja la tarjeta. */
   empleadoColumnaId?: string | null;
+  /** Por evento: personas que ya tienen otro trabajo a esa hora. */
+  choques?: Map<string, string[]>;
   className?: string;
   style?: React.CSSProperties;
 };
@@ -85,13 +92,15 @@ export function PlanEventoCard({
   onTildar,
   onReabrir,
   onDesagendar,
-  onVer,
   onEditar,
   empleadoColumnaId,
+  choques,
   className,
   style,
 }: Props) {
   const d = datosEvento(ev);
+  const choque = choques?.get(ev.id) ?? [];
+  const avisoChoque = choque.length > 0 ? textoChoque(choque) : "";
   const hecho = ev.estado === "hecho";
   const motivo = motivoNoTildar(ev);
   const horario = ev.hora_desde
@@ -121,6 +130,7 @@ export function PlanEventoCard({
         !hecho && "cursor-grab active:cursor-grabbing",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         hecho && "opacity-60",
+        avisoChoque && "ring-2 ring-rose-400 dark:ring-rose-600",
         className,
       )}
       style={style}
@@ -131,6 +141,11 @@ export function PlanEventoCard({
           {compacta ? null : d.etiqueta}
         </span>
         {horario ? <span className="truncate text-[10px] font-semibold tabular-nums">{horario}</span> : null}
+        {avisoChoque ? (
+          <span title={avisoChoque} aria-label={avisoChoque} className="shrink-0 text-rose-600 dark:text-rose-400">
+            <TriangleAlert className="h-3.5 w-3.5" />
+          </span>
+        ) : null}
         <div className="ml-auto flex shrink-0 items-center">
           {hecho ? (
             ev.tipo === "tarea" ? (
@@ -149,11 +164,6 @@ export function PlanEventoCard({
               >
                 <CircleCheck className="h-4 w-4" />
               </BotonIcono>
-              {ev.tipo !== "tarea" ? (
-                <BotonIcono label="Ver detalle" onClick={() => onVer(ev)} disabled={busy}>
-                  <Eye className="h-3.5 w-3.5" />
-                </BotonIcono>
-              ) : null}
               <BotonIcono label="Sacar del calendario" onClick={() => onDesagendar(ev)} disabled={busy}>
                 <X className="h-3.5 w-3.5" />
               </BotonIcono>
@@ -181,7 +191,14 @@ export function PlanEventoCard({
           {ev.empleados.length > 0 ? (
             <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
               <Users className="h-3 w-3 shrink-0" aria-hidden />
-              <span className="truncate">{ev.empleados.map((e) => e.nombre).join(", ")}</span>
+              <span className="truncate">
+                {ev.empleados.map((e, i) => (
+                  <span key={e.id} className={choque.includes(e.nombre) ? "font-semibold text-rose-700 dark:text-rose-300" : undefined}>
+                    {i > 0 ? ", " : ""}
+                    {e.nombre}
+                  </span>
+                ))}
+              </span>
             </p>
           ) : null}
         </>

@@ -203,3 +203,58 @@ export function compararEventosDelDia(
   if (ma !== null && mb !== null && ma !== mb) return ma - mb;
   return (a.created_at ?? "").localeCompare(b.created_at ?? "");
 }
+
+// ─── Choques de personas ────────────────────────────────────
+
+export type EventoParaChoques = {
+  id: string;
+  fecha: string;
+  estado: PlanificacionEventoEstado | string;
+  hora_desde: string | null;
+  hora_hasta: string | null;
+  empleados: { id: string; nombre: string }[];
+};
+
+/**
+ * Una misma persona en dos trabajos pendientes que se superponen el mismo día.
+ * Que se pisen trabajos con gente distinta no es un choque. Los "sin hora" no cuentan.
+ * Devuelve, por evento, los nombres de quienes están ocupados en otro trabajo a esa hora.
+ */
+export function choquesDePersonas(eventos: EventoParaChoques[]): Map<string, string[]> {
+  const out = new Map<string, Set<string>>();
+  const conHora = eventos
+    .filter((e) => e.estado === "pendiente" && e.empleados.length > 0)
+    .map((e) => {
+      const ini = minutosDesdeHora(e.hora_desde);
+      if (ini === null) return null;
+      const fin = minutosDesdeHora(e.hora_hasta) ?? ini + 60;
+      return { e, ini, fin: Math.max(fin, ini + 1) };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  for (let i = 0; i < conHora.length; i++) {
+    for (let j = i + 1; j < conHora.length; j++) {
+      const a = conHora[i]!;
+      const b = conHora[j]!;
+      if (a.e.fecha !== b.e.fecha) continue;
+      if (!(a.ini < b.fin && b.ini < a.fin)) continue;
+      const enB = new Set(b.e.empleados.map((p) => p.id));
+      for (const p of a.e.empleados) {
+        if (!enB.has(p.id)) continue;
+        if (!out.has(a.e.id)) out.set(a.e.id, new Set());
+        if (!out.has(b.e.id)) out.set(b.e.id, new Set());
+        out.get(a.e.id)!.add(p.nombre);
+        out.get(b.e.id)!.add(p.nombre);
+      }
+    }
+  }
+  return new Map([...out].map(([id, nombres]) => [id, [...nombres]]));
+}
+
+/** "test test ya tiene otro trabajo a esa hora." / "Ana y Luis ya tienen…" */
+export function textoChoque(nombres: string[]): string {
+  if (nombres.length === 0) return "";
+  const lista =
+    nombres.length === 1 ? nombres[0]! : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
+  return `${lista} ${nombres.length === 1 ? "ya tiene" : "ya tienen"} otro trabajo a esa hora.`;
+}

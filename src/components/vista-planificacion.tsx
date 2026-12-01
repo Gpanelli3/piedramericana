@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDays, addMonths, format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import { toast } from "sonner";
@@ -23,7 +23,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-client";
-import { claveDia, TIPOS_ENTREGA } from "@/lib/planificacion-reglas";
+import { choquesDePersonas, claveDia, textoChoque, TIPOS_ENTREGA } from "@/lib/planificacion-reglas";
 import {
   agendarEntregas,
   agendarMedicion,
@@ -48,6 +48,7 @@ import { PlanificacionDias } from "@/components/planificacion/PlanificacionDias"
 import { PlanificacionEquipos } from "@/components/planificacion/PlanificacionEquipos";
 import { PlanificacionMes, rangoGrillaMes } from "@/components/planificacion/PlanificacionMes";
 import { EventoDialog } from "@/components/planificacion/EventoDialog";
+import { EventoFichaDialog } from "@/components/planificacion/EventoFichaDialog";
 import { SinMarcarDialog } from "@/components/planificacion/SinMarcarDialog";
 import { COLOR_TIPO_ENTREGA, type PlanDragPayload } from "@/components/planificacion/plan-ui";
 
@@ -98,6 +99,8 @@ export function VistaPlanificacion() {
   const [otAbierta, setOtAbierta] = useState<OtProduccionItem | null>(null);
   const [dialogEvento, setDialogEvento] = useState<{ evento: PlanEvento | null } | null>(null);
   const [sinMarcarAbierto, setSinMarcarAbierto] = useState(false);
+  /** Ficha que se abre al tocar un trabajo del calendario (desde ahí se edita). */
+  const [fichaEvento, setFichaEvento] = useState<PlanEvento | null>(null);
 
   const diasVisibles = isMobile ? 1 : cantDias;
   const dias = useMemo(
@@ -147,8 +150,28 @@ export function VistaPlanificacion() {
   const empleados = empleadosQuery.data ?? SIN_EMPLEADOS;
   const loading = colaQuery.isPending && colaQuery.fetchStatus !== "idle";
 
+  // Misma persona en dos trabajos a la vez: se marca en las tarjetas y, si lo causó un cambio
+  // recién hecho (agendar, mover, editar), se avisa. Gente distinta a la misma hora no es choque.
+  const choques = useMemo(() => choquesDePersonas(eventos), [eventos]);
+  const avisarChoquesRef = useRef(false);
+  const choquesPreviosRef = useRef<Map<string, string[]>>(new Map());
+  useEffect(() => {
+    if (eventosQuery.isFetching) return;
+    const previos = choquesPreviosRef.current;
+    choquesPreviosRef.current = choques;
+    if (!avisarChoquesRef.current) return;
+    avisarChoquesRef.current = false;
+    const nuevos = new Set<string>();
+    for (const [id, nombres] of choques) {
+      const antes = previos.get(id) ?? [];
+      for (const n of nombres) if (!antes.includes(n)) nuevos.add(n);
+    }
+    if (nuevos.size > 0) toast.warning(textoChoque([...nuevos]), { duration: 8000 });
+  }, [choques, eventosQuery.isFetching]);
+
   /** Tras agendar, mover o tildar: refresca la agenda y marca OTs y Ventas para revalidar. */
   const refresh = useCallback(async () => {
+    avisarChoquesRef.current = true;
     void queryClient.invalidateQueries({ queryKey: queryKeys.ots });
     void queryClient.invalidateQueries({ queryKey: queryKeys.ventas });
     await queryClient.invalidateQueries({ queryKey: queryKeys.planificacion });
@@ -219,7 +242,8 @@ export function VistaPlanificacion() {
       if (ev.tipo === "entrega" && ev.ot) setOtAbierta(ev.ot);
       else if (ev.tipo === "medicion") toast.info("Abrí Medición para confirmar las medidas de esta obra.");
     },
-    onEditar: (ev: PlanEvento) => setDialogEvento({ evento: ev }),
+    onEditar: (ev: PlanEvento) => setFichaEvento(ev),
+    choques,
   };
 
   const onSoltarEnCola = (eventoId: string) =>
@@ -326,7 +350,7 @@ export function VistaPlanificacion() {
               className="ml-auto flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1 text-sm font-medium text-rose-800 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200"
             >
               <AlertTriangle className="h-4 w-4" aria-hidden />
-              {sinMarcar.length} entrega{sinMarcar.length === 1 ? "" : "s"} sin marcar
+              {sinMarcar.length} entrega{sinMarcar.length === 1 ? " vencida" : "s vencidas"}
             </button>
           ) : null}
         </div>
@@ -396,15 +420,35 @@ export function VistaPlanificacion() {
         onGuardado={() => void refresh()}
       />
 
+      <EventoFichaDialog
+        evento={fichaEvento ? (eventos.find((e) => e.id === fichaEvento.id) ?? fichaEvento) : null}
+        onOpenChange={(o) => {
+          if (!o) setFichaEvento(null);
+        }}
+        choques={fichaEvento ? choques.get(fichaEvento.id) : undefined}
+        onEditar={(ev) => {
+          setFichaEvento(null);
+          setDialogEvento({ evento: ev });
+        }}
+        onVer={(ev) => {
+          setFichaEvento(null);
+          acciones.onVer(ev);
+        }}
+      />
+
       <SinMarcarDialog
         open={sinMarcarAbierto}
         onOpenChange={setSinMarcarAbierto}
         eventos={sinMarcar}
         busyId={busyId}
         onTildar={acciones.onTildar}
-        onIrAlDia={(fecha) => {
+        onReagendar={(ev) => {
           setSinMarcarAbierto(false);
-          abrirDia(fecha);
+          setDialogEvento({ evento: ev });
+        }}
+        onVerOt={(ev) => {
+          setSinMarcarAbierto(false);
+          acciones.onVer(ev);
         }}
       />
     </div>

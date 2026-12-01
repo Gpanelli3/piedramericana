@@ -12,13 +12,127 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ClientePresupuesto } from "@/lib/clients-api";
 import { ORIGEN_VENTA_OPCIONES } from "@/data/origen-venta";
 import { PickCliente } from "./fields";
 import { OtUbicacionYPlano } from "./OtUbicacionYPlano";
 import { mecAlgunoActivo, type CamposFaltantes } from "./validacion";
-import type { OrdenTrabajoWizard } from "./types";
+import type { LogisticaPresupuesto, OrdenTrabajoWizard } from "./types";
+import { FechaInput } from "@/components/ui/fecha-input";
+import { HoraInput } from "@/components/ui/hora-input";
+import { useQuery } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-client";
+import { listarEmpleadosAsignables } from "@/lib/planificacion-api";
+import { isSupabaseConfigured } from "@/lib/supabase";
+
+const SIN_MEDIDOR = "__sin_medidor";
+
+/**
+ * Una fila compacta para agendar (medición o entrega). Cerrada muestra solo "Agendar";
+ * abierta, los campos en línea. Si se carga fecha, al registrar la seña queda en Planificación.
+ */
+function FilaAgenda({
+  titulo,
+  fecha,
+  hora,
+  onChange,
+  onQuitar,
+  extra,
+}: {
+  titulo: string;
+  fecha: string;
+  hora: string;
+  onChange: (fecha: string, hora: string) => void;
+  onQuitar: () => void;
+  extra?: ReactNode;
+}) {
+  const [abierta, setAbierta] = useState(Boolean(fecha));
+  useEffect(() => {
+    if (fecha) setAbierta(true);
+  }, [fecha]);
+
+  return (
+    <div className="flex min-h-9 flex-wrap items-center gap-2">
+      <span className="w-20 shrink-0 text-xs font-medium text-muted-foreground">{titulo}</span>
+      {abierta ? (
+        <>
+          <div className="w-36">
+            <FechaInput
+              aria-label={`Fecha de ${titulo.toLowerCase()}`}
+              className="h-9 text-sm"
+              value={fecha}
+              onChange={(v) => onChange(v, v ? hora : "")}
+            />
+          </div>
+          <div className="w-24">
+            <HoraInput
+              aria-label={`Hora de ${titulo.toLowerCase()}`}
+              className="h-9 text-sm"
+              value={hora}
+              disabled={!fecha}
+              onChange={(h) => onChange(fecha, h)}
+            />
+          </div>
+          {extra}
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8 text-muted-foreground"
+            aria-label={`Quitar ${titulo.toLowerCase()}`}
+            onClick={() => {
+              onQuitar();
+              setAbierta(false);
+            }}
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        </>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-8 gap-1 px-2 text-xs text-muted-foreground"
+          onClick={() => setAbierta(true)}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Agendar
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function QuienMide({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const empleadosQuery = useQuery({
+    queryKey: queryKeys.empleadosAsignables,
+    enabled: isSupabaseConfigured,
+    queryFn: async () => {
+      const r = await listarEmpleadosAsignables();
+      if (r.error) throw r.error;
+      return r.data;
+    },
+  });
+  const empleados = empleadosQuery.data ?? [];
+  return (
+    <Select value={value || SIN_MEDIDOR} onValueChange={(v) => onChange(v === SIN_MEDIDOR ? "" : v)}>
+      <SelectTrigger aria-label="Quién mide" className="h-9 w-36 text-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={SIN_MEDIDOR}>Quién mide</SelectItem>
+        {empleados.map((e) => (
+          <SelectItem key={e.id} value={e.id}>
+            {e.nombre}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 export type BloqueClienteObraProps = {
   clientesLocales: ClientePresupuesto[];
@@ -291,7 +405,13 @@ export function CamposServicios({
   setObsServiciosMec,
   mecExcluidoTodasOts,
   importeFaltante = false,
-}: { importeFaltante?: boolean } & Pick<
+  logistica,
+  setLogistica,
+}: {
+  importeFaltante?: boolean;
+  logistica: LogisticaPresupuesto;
+  setLogistica: (l: LogisticaPresupuesto) => void;
+} & Pick<
   BloqueClienteObraProps,
   | "mMedicionGlobal"
   | "setMMedicionGlobal"
@@ -366,6 +486,35 @@ export function CamposServicios({
           </div>
         </div>
       ) : null}
+
+      <div className="space-y-1 border-t border-border pt-3">
+        {mMedicionGlobal && !mecExcluidoTodasOts ? (
+          <FilaAgenda
+            titulo="Medición"
+            fecha={logistica.fechaMedicion ?? ""}
+            hora={logistica.horaMedicion ?? ""}
+            onChange={(fechaMedicion, horaMedicion) =>
+              setLogistica({ ...logistica, fechaMedicion, horaMedicion })
+            }
+            onQuitar={() =>
+              setLogistica({ ...logistica, fechaMedicion: "", horaMedicion: "", medidorId: "" })
+            }
+            extra={
+              <QuienMide
+                value={logistica.medidorId ?? ""}
+                onChange={(medidorId) => setLogistica({ ...logistica, medidorId })}
+              />
+            }
+          />
+        ) : null}
+        <FilaAgenda
+          titulo="Entrega"
+          fecha={logistica.fechaEntrega}
+          hora={logistica.horaEntrega ?? ""}
+          onChange={(fechaEntrega, horaEntrega) => setLogistica({ ...logistica, fechaEntrega, horaEntrega })}
+          onQuitar={() => setLogistica({ ...logistica, fechaEntrega: "", horaEntrega: "" })}
+        />
+      </div>
     </div>
   );
 }
