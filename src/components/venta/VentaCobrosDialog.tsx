@@ -57,7 +57,7 @@ import {
 import { validateFinanzasComprobanteFile } from "@/lib/finanzas-documentos-storage";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { ElegirChapaReemplazoDialog } from "@/components/presupuesto/ElegirChapaReemplazoDialog";
-import { etiquetaEtapaOt } from "@/lib/etiquetas-ot";
+import { etiquetaEtapaOt, otMasAtrasada } from "@/lib/etiquetas-ot";
 import { enviarAProduccionSiCorresponde } from "@/lib/produccion-api";
 import { CobrosComprobanteDocumento } from "@/components/venta/CobrosComprobanteDocumento";
 import {
@@ -257,7 +257,7 @@ export function VentaCobrosDialog({
         .neq("estado", "cancelled");
       const otRows = otFind.error ? [] : otFind.data ?? [];
       setOtsCount(otRows.length);
-      const otRow = otRows[0];
+      const otRow = otMasAtrasada(otRows);
       if (otRow) {
         setOtEtapa(typeof otRow.etapa === "string" ? otRow.etapa : null);
         setOtEstado((otRow.estado as JobStatus) ?? null);

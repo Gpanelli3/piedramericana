@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import {
   diasHastaEntrega,
@@ -59,6 +60,16 @@ export function formatFechaCorta(iso: string | null | undefined): string {
   const [y, m, d] = iso.slice(0, 10).split("-");
   if (!y || !m || !d) return "—";
   return `${d}/${m}/${y}`;
+}
+
+/**
+ * Cuándo se entregó, en hora local. Es un instante en UTC: recortar el texto
+ * mostraría el día siguiente en lo que se entrega a la noche.
+ */
+export function formatEntregadaEn(iso: string | null | undefined, conHora = false): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return "—";
+  return format(d, conHora ? "dd/MM/yyyy · HH:mm 'h'" : "dd/MM/yyyy");
 }
 
 export function otTituloDisplay(item: OtProduccionItem): string {

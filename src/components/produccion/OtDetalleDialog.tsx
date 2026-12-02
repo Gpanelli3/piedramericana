@@ -18,7 +18,7 @@ import { OtMedidasPanel } from "@/components/produccion/OtMedidasPanel";
 import { OtRoturaEstado } from "@/components/produccion/OtRoturaEstado";
 import { OtBachaControl } from "@/components/produccion/OtBachaControl";
 import { OtStockPanel } from "@/components/produccion/OtStockPanel";
-import { UrgenciaBadge, formatFechaCorta } from "@/components/produccion/ot-ui";
+import { UrgenciaBadge, formatEntregadaEn, formatFechaCorta } from "@/components/produccion/ot-ui";
 import {
   avanzarEtapaOt,
   coalesceEtapaOt,
@@ -123,7 +123,7 @@ function OtEtapaStepper({
 }) {
   const currentIdx = ETAPAS_OT_ORDEN.indexOf(etapa);
   return (
-    <ol className="grid w-full gap-1.5" style={{ gridTemplateColumns: `repeat(${ETAPAS_OT_ORDEN.length}, minmax(0, 1fr))` }}>
+    <ol className="grid w-full gap-1.5" style={{ gridTemplateColumns: `repeat(${ETAPAS_OT_ORDEN.length + 1}, minmax(0, 1fr))` }}>
       {ETAPAS_OT_ORDEN.map((e, i) => {
         const isCurrent = !done && i === currentIdx;
         const isPast = done || i < currentIdx;
@@ -169,6 +169,19 @@ function OtEtapaStepper({
           </li>
         );
       })}
+      {/* Cierre del recorrido: no se elige acá, se llega marcando la entrega. */}
+      <li className="flex min-w-0 flex-col gap-1.5" aria-current={done ? "step" : undefined}>
+        <span
+          className={cn(
+            "flex items-center gap-1 truncate text-xs font-medium",
+            done ? "font-semibold text-emerald-300" : "text-white/40",
+          )}
+        >
+          {done ? <Check className="h-3 w-3 shrink-0" aria-hidden /> : null}
+          Entregada
+        </span>
+        <span className={cn("h-1 w-full rounded-full", done ? "bg-emerald-400" : "bg-white/15")} aria-hidden />
+      </li>
     </ol>
   );
 }
@@ -374,10 +387,12 @@ export function OtDetalleDialog({
   const done = item.orden.estado === "done";
   const puedeMover = !bloqueada && !pausada && !done;
   const nextEtapa = siguienteEtapaOt(etapa);
-  const bachaPendiente = avisoBachaPendiente({
-    bachaRequerida: Boolean(item.orden.bacha_requerida),
-    bachaAsignada: Boolean(item.orden.bacha_id),
-  });
+  const bachaPendiente = done
+    ? null
+    : avisoBachaPendiente({
+        bachaRequerida: Boolean(item.orden.bacha_requerida),
+        bachaAsignada: Boolean(item.orden.bacha_id),
+      });
 
   const estadoGuardado: EstadoOtLocal = bloqueada ? "bloqueada" : pausada ? "pausada" : "activa";
   const opcionesEstado = [
@@ -778,6 +793,13 @@ export function OtDetalleDialog({
                         </span>
                       )}
                     </DatoFila>
+                    {done ? (
+                      <DatoFila label="Entregada">
+                        <span className="tabular-nums text-emerald-700 dark:text-emerald-300">
+                          {formatEntregadaEn(item.orden.entregada_en, true)}
+                        </span>
+                      </DatoFila>
+                    ) : null}
                     <DatoFila label="Saldo">
                       {loadingExtra ? (
                         "…"

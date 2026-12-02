@@ -4,7 +4,7 @@ import { useOtsGrupos } from "@/hooks/useOtsGrupos";
 import { OtListRow } from "@/components/produccion/OtListRow";
 import { OtSeccionHeader } from "@/components/produccion/OtFiltroActivoPill";
 import { OtsGruposAccordion } from "@/components/produccion/OtsGruposAccordion";
-import { formatFechaCorta } from "@/components/produccion/ot-ui";
+import { formatEntregadaEn } from "@/components/produccion/ot-ui";
 
 export function VistaEntregadas() {
   const { grupos, loading, refresh } = useOtsGrupos("entregadas");
@@ -30,7 +30,7 @@ export function VistaEntregadas() {
               numero={numero}
               extra={
                 <p className="text-[11px] text-muted-foreground">
-                  Cerrada {formatFechaCorta(item.orden.actualizado_en)}
+                  Cerrada {formatEntregadaEn(item.orden.entregada_en ?? item.orden.actualizado_en)}
                 </p>
               }
             />

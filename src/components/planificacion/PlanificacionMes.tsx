@@ -3,11 +3,12 @@
 import { useMemo, useState } from "react";
 import { addDays, endOfMonth, endOfWeek, format, isSameMonth, parseISO, startOfMonth, startOfWeek } from "date-fns";
 import { es } from "date-fns/locale";
+import { CircleCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { claveDia } from "@/lib/planificacion-reglas";
 import type { PlanEvento } from "@/lib/planificacion-api";
-import { datosEvento } from "@/components/planificacion/PlanEventoCard";
-import { esDragPlan, getDragPayload, horaCorta, type PlanDragPayload } from "@/components/planificacion/plan-ui";
+import { datosEvento, etiquetaHecho } from "@/components/planificacion/PlanEventoCard";
+import { COLOR_HECHO, esDragPlan, getDragPayload, horaCorta, type PlanDragPayload } from "@/components/planificacion/plan-ui";
 
 const MAX_POR_DIA = 3;
 const DIAS_SEMANA = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
@@ -106,12 +107,17 @@ export function PlanificacionMes({ mes, eventos, hoy, onAbrirDia, onEditar, onSo
                     type="button"
                     onClick={() => onEditar(ev)}
                     className={cn(
-                      "truncate rounded border-l-[3px] bg-muted/60 px-1 py-px text-left text-[11px] hover:bg-muted",
+                      "truncate rounded border-l-[3px] px-1 py-px text-left text-[11px]",
+                      ev.estado === "hecho"
+                        ? "bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 dark:hover:bg-emerald-900"
+                        : "bg-muted/60 hover:bg-muted",
                       d.color.borde,
-                      ev.estado === "hecho" && "line-through opacity-60",
                     )}
-                    title={d.titulo}
+                    title={ev.estado === "hecho" ? `${d.titulo} · ${etiquetaHecho(ev)}` : d.titulo}
                   >
+                    {ev.estado === "hecho" ? (
+                      <CircleCheck className={cn("mr-0.5 inline h-3 w-3 align-[-2px]", COLOR_HECHO.icono)} aria-label={etiquetaHecho(ev)} />
+                    ) : null}
                     {ev.hora_desde ? <span className="font-semibold tabular-nums">{horaCorta(ev.hora_desde)} </span> : null}
                     {d.titulo}
                   </button>

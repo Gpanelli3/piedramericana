@@ -434,6 +434,8 @@ export function VistaPlanificacion() {
           setFichaEvento(null);
           acciones.onVer(ev);
         }}
+        onEntregada={acciones.onTildar}
+        busy={fichaEvento !== null && busyId === fichaEvento.id}
       />
 
       <SinMarcarDialog

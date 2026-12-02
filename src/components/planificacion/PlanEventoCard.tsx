@@ -11,6 +11,7 @@ import {
 import type { PlanEvento } from "@/lib/planificacion-api";
 import { otTituloDisplay } from "@/components/produccion/ot-ui";
 import {
+  COLOR_HECHO,
   COLOR_MEDICION,
   COLOR_TAREA,
   COLOR_TIPO_ENTREGA,
@@ -75,6 +76,11 @@ export function datosEvento(ev: PlanEvento) {
   };
 }
 
+/** Cómo se nombra un trabajo ya terminado. */
+export function etiquetaHecho(ev: PlanEvento): string {
+  return ev.tipo === "entrega" ? "Entregada" : "Hecha";
+}
+
 export function motivoNoTildar(ev: PlanEvento): string | null {
   if (ev.estado !== "pendiente") return null;
   if (ev.tipo === "medicion") return "Se marca hecha al confirmar las medidas en Medición.";
@@ -102,7 +108,6 @@ export function PlanEventoCard({
   const choque = choques?.get(ev.id) ?? [];
   const avisoChoque = choque.length > 0 ? textoChoque(choque) : "";
   const hecho = ev.estado === "hecho";
-  const motivo = motivoNoTildar(ev);
   const horario = ev.hora_desde
     ? `${horaCorta(ev.hora_desde)}${ev.hora_hasta ? `–${horaCorta(ev.hora_hasta)}` : ""}`
     : "";
@@ -123,22 +128,29 @@ export function PlanEventoCard({
       }}
       role="button"
       tabIndex={0}
-      aria-label={`${d.etiqueta}: ${d.titulo}`}
+      aria-label={`${d.etiqueta}: ${d.titulo}${hecho ? ` (${etiquetaHecho(ev)})` : ""}`}
       className={cn(
-        "group flex flex-col overflow-hidden rounded-md border border-l-4 border-border bg-card px-2 py-1.5 text-left shadow-sm",
+        "group flex flex-col overflow-hidden rounded-md border border-l-4 px-2 py-1.5 text-left shadow-sm",
+        hecho ? COLOR_HECHO.fondo : "border-border bg-card",
+        // El borde izquierdo sigue diciendo el tipo de trabajo.
         d.color.borde,
         !hecho && "cursor-grab active:cursor-grabbing",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        hecho && "opacity-60",
         avisoChoque && "ring-2 ring-rose-400 dark:ring-rose-600",
         className,
       )}
       style={style}
     >
       <div className="flex items-center gap-1">
-        <span className={cn("flex shrink-0 items-center gap-1 rounded border px-1 py-px text-[10px] font-semibold", d.color.chip)}>
-          {d.icono}
-          {compacta ? null : d.etiqueta}
+        <span
+          title={hecho ? d.etiqueta : undefined}
+          className={cn(
+            "flex shrink-0 items-center gap-1 rounded border px-1 py-px text-[10px] font-semibold",
+            hecho ? COLOR_HECHO.chip : d.color.chip,
+          )}
+        >
+          {hecho ? <CircleCheck className="h-3 w-3" aria-hidden /> : d.icono}
+          {compacta ? null : hecho ? etiquetaHecho(ev) : d.etiqueta}
         </span>
         {horario ? <span className="truncate text-[10px] font-semibold tabular-nums">{horario}</span> : null}
         {avisoChoque ? (
@@ -152,18 +164,15 @@ export function PlanEventoCard({
               <BotonIcono label="Volver a pendiente" onClick={() => onReabrir(ev)} disabled={busy}>
                 <Undo2 className="h-3.5 w-3.5" />
               </BotonIcono>
-            ) : (
-              <CircleCheck className="h-4 w-4 text-emerald-600" aria-label="Hecho" />
-            )
+            ) : null
           ) : (
             <>
-              <BotonIcono
-                label={motivo ?? "Marcar hecho"}
-                onClick={() => onTildar(ev)}
-                disabled={busy || motivo !== null}
-              >
-                <CircleCheck className="h-4 w-4" />
-              </BotonIcono>
+              {/* Las entregas se confirman desde la ficha y las mediciones desde Medición. */}
+              {ev.tipo === "tarea" ? (
+                <BotonIcono label="Marcar hecho" onClick={() => onTildar(ev)} disabled={busy}>
+                  <CircleCheck className="h-4 w-4" />
+                </BotonIcono>
+              ) : null}
               <BotonIcono label="Sacar del calendario" onClick={() => onDesagendar(ev)} disabled={busy}>
                 <X className="h-3.5 w-3.5" />
               </BotonIcono>
@@ -171,7 +180,7 @@ export function PlanEventoCard({
           )}
         </div>
       </div>
-      <p className={cn("mt-0.5 truncate text-sm font-semibold leading-tight", hecho && "line-through")}>{d.titulo}</p>
+      <p className="mt-0.5 truncate text-sm font-semibold leading-tight">{d.titulo}</p>
       {!compacta ? (
         <>
           {d.linea ? <p className="truncate text-xs text-muted-foreground">{d.linea}</p> : null}

@@ -1,5 +1,5 @@
 import type { CobrosComprobantePago } from "@/components/venta/CobrosComprobanteDocumento";
-import { etiquetaEtapaOt } from "@/lib/etiquetas-ot";
+import { etiquetaEtapaOt, otMasAtrasada } from "@/lib/etiquetas-ot";
 import { getPresupuestoById } from "@/lib/presupuestos-api";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { getVentaPorPresupuesto, listPagosVenta } from "@/lib/ventas-api";
@@ -89,13 +89,12 @@ export async function loadCobrosComprobante(
       const otRes = await supabase
         .from("ordenes_trabajo")
         .select("etapa,estado")
-        .eq("venta_id", vt.data.id)
-        .limit(1)
-        .maybeSingle();
-      if (!otRes.error && otRes.data) {
+        .eq("venta_id", vt.data.id);
+      const ot = otMasAtrasada(otRes.data ?? []);
+      if (!otRes.error && ot) {
         etapaLabel = etiquetaEtapaOt(
-          typeof otRes.data.etapa === "string" ? otRes.data.etapa : null,
-          (otRes.data.estado as JobStatus) ?? null,
+          typeof ot.etapa === "string" ? ot.etapa : null,
+          (ot.estado as JobStatus) ?? null,
         );
       }
     }

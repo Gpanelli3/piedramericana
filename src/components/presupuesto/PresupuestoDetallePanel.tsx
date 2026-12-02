@@ -90,7 +90,7 @@ import { descargarElementoComoPdf } from "@/lib/descargar-pdf";
 import { cn } from "@/lib/utils";
 import { etiquetaMetodo } from "@/lib/finanzas-api";
 import { chipClaseEtapaOt, etiquetaEtapaOt } from "@/lib/etiquetas-ot";
-import { etiquetaVentaEstado, formatFechaCorta } from "@/components/produccion/ot-ui";
+import { etiquetaVentaEstado, formatEntregadaEn, formatFechaCorta } from "@/components/produccion/ot-ui";
 import {
   getVentaPorPresupuesto,
   listOtsPorVenta,
@@ -1196,6 +1196,7 @@ function SeccionOts({ ventaId }: { ventaId: string }) {
               <p className="mt-1.5 text-xs text-muted-foreground">
                 {ot.medidas_confirmadas ? "Medidas confirmadas" : "Medidas sin confirmar"}
                 {ot.fecha_programada ? ` · programada ${formatFechaCorta(ot.fecha_programada)}` : ""}
+                {ot.estado === "done" && ot.entregada_en ? ` · entregada ${formatEntregadaEn(ot.entregada_en)}` : ""}
               </p>
               {ot.bloqueada ? (
                 <p className="mt-1 text-xs text-rose-700">

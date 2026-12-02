@@ -58,6 +58,21 @@ export function etiquetaEtapaOt(etapa: string | null, estadoOt: JobStatus | null
   return "Sin OT";
 }
 
+const ORDEN_ETAPAS = Object.keys(ETAPA_OT_LABELS);
+
+/**
+ * La OT que marca por dónde va una venta con varias: la más atrasada.
+ * Las canceladas no cuentan, salvo que no haya otra.
+ */
+export function otMasAtrasada<T extends { etapa: string | null; estado: string | null }>(ots: T[]): T | null {
+  const vigentes = ots.filter((o) => o.estado !== "cancelled");
+  const avance = (o: T) => (o.estado === "done" ? ORDEN_ETAPAS.length : ORDEN_ETAPAS.indexOf(o.etapa ?? ""));
+  return (vigentes.length > 0 ? vigentes : ots).reduce<T | null>(
+    (peor, o) => (peor === null || avance(o) < avance(peor) ? o : peor),
+    null,
+  );
+}
+
 /** Pestaña de OT donde cae la etapa (Medición no es pestaña de OT). */
 export function etiquetaTabDestino(etapa: string | null | undefined): string {
   return etiquetaEtapaKanban(etapa);

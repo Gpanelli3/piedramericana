@@ -1,19 +1,18 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { toast } from "sonner";
-import { descargarConstanciaEntrega } from "@/components/planificacion/descargarConstanciaEntrega";
+import { ConstanciaEntregaDialog } from "@/components/planificacion/ConstanciaEntregaDialog";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
-import { CalendarClock, Eye, MapPin, Pencil, Phone, Printer, StickyNote, Users, Package } from "lucide-react";
+import { CalendarClock, CircleCheck, Eye, MapPin, Pencil, Phone, Printer, StickyNote, Users, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { PlanEvento } from "@/lib/planificacion-api";
 import { textoChoque } from "@/lib/planificacion-reglas";
 import { urlWhatsapp } from "@/lib/whatsapp";
 import { cn } from "@/lib/utils";
-import { datosEvento } from "@/components/planificacion/PlanEventoCard";
-import { horaCorta } from "@/components/planificacion/plan-ui";
+import { datosEvento, etiquetaHecho, motivoNoTildar } from "@/components/planificacion/PlanEventoCard";
+import { COLOR_HECHO, horaCorta } from "@/components/planificacion/plan-ui";
 
 type Props = {
   evento: PlanEvento | null;
@@ -22,6 +21,9 @@ type Props = {
   choques?: string[];
   onEditar: (ev: PlanEvento) => void;
   onVer: (ev: PlanEvento) => void;
+  /** Marca la entrega como hecha (ya confirmada acá). */
+  onEntregada: (ev: PlanEvento) => void;
+  busy?: boolean;
 };
 
 /** Link a Google Maps: la ubicación marcada en el presupuesto o, si no hay, la dirección escrita. */
@@ -46,9 +48,32 @@ function Fila({ icono, titulo, children }: { icono: ReactNode; titulo: string; c
   );
 }
 
+/** Acción secundaria de la ficha: ícono arriba y texto abajo, todas del mismo ancho. */
+function BotonAccion({ icono, onClick, children }: { icono: ReactNode; onClick: () => void; children: ReactNode }) {
+  return (
+    <Button
+      variant="outline"
+      className="h-auto min-w-0 flex-col gap-1.5 whitespace-normal px-2 py-2.5 text-center text-xs leading-tight"
+      onClick={onClick}
+    >
+      {icono}
+      {children}
+    </Button>
+  );
+}
+
 /** Ficha de un trabajo del calendario: todo lo de la venta y la obra, con acceso a editarlo. */
-export function EventoFichaDialog({ evento: ev, onOpenChange, choques = [], onEditar, onVer }: Props) {
-  const [imprimiendo, setImprimiendo] = useState(false);
+export function EventoFichaDialog({
+  evento: ev,
+  onOpenChange,
+  choques = [],
+  onEditar,
+  onVer,
+  onEntregada,
+  busy = false,
+}: Props) {
+  const [constanciaAbierta, setConstanciaAbierta] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
   if (!ev) return <Dialog open={false} onOpenChange={onOpenChange} />;
 
   const d = datosEvento(ev);
@@ -65,8 +90,17 @@ export function EventoFichaDialog({ evento: ev, onOpenChange, choques = [], onEd
   const editarLabel =
     ev.tipo === "entrega" ? "Editar entrega" : ev.tipo === "medicion" ? "Editar medición" : "Editar tarea";
 
+  const entregaPendiente = ev.tipo === "entrega" && ev.estado === "pendiente";
+  const motivo = entregaPendiente ? motivoNoTildar(ev) : null;
+
   return (
-    <Dialog open onOpenChange={onOpenChange}>
+    <Dialog
+      open
+      onOpenChange={(abierto) => {
+        setConfirmando(false);
+        onOpenChange(abierto);
+      }}
+    >
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <span className={cn("flex w-fit items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold", d.color.chip)}>
@@ -77,10 +111,24 @@ export function EventoFichaDialog({ evento: ev, onOpenChange, choques = [], onEd
           {d.linea ? <DialogDescription>{d.linea}</DialogDescription> : null}
         </DialogHeader>
 
+        {ev.estado === "hecho" ? (
+          <p className={cn("flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold", COLOR_HECHO.fondo)}>
+            <CircleCheck className={cn("h-5 w-5 shrink-0", COLOR_HECHO.icono)} aria-hidden />
+            <span>
+              {etiquetaHecho(ev)}
+              {ev.hecho_en ? (
+                <span className="font-normal text-muted-foreground">
+                  {" "}
+                  el {format(parseISO(ev.hecho_en), "d/M 'a las' HH:mm")}
+                </span>
+              ) : null}
+            </span>
+          </p>
+        ) : null}
+
         <div className="divide-y divide-border">
           <Fila icono={<CalendarClock className="h-4 w-4" />} titulo="Cuándo">
             <span>{cuando}</span>
-            {ev.estado === "hecho" ? <span className="ml-1.5 text-emerald-700 dark:text-emerald-300">· Hecho</span> : null}
           </Fila>
 
           {ev.tipo !== "tarea" || d.direccion ? (
@@ -157,35 +205,71 @@ export function EventoFichaDialog({ evento: ev, onOpenChange, choques = [], onEd
           ) : null}
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2 pt-1">
-          {ev.tipo === "entrega" && ot ? (
-            <>
+        {entregaPendiente && confirmando && !motivo ? (
+          <div role="group" aria-label="Confirmar entrega" className="space-y-3 rounded-lg border bg-muted/50 p-3">
+            <div className="text-sm">
+              <p className="font-semibold">¿Ya se entregó este trabajo?</p>
+              <p className="text-muted-foreground">
+                La OT queda como entregada. Desde el calendario no se puede deshacer.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button autoFocus variant="outline" onClick={() => setConfirmando(false)}>
+                Cancelar
+              </Button>
               <Button
-                variant="outline"
-                disabled={imprimiendo}
+                disabled={busy}
                 onClick={() => {
-                  setImprimiendo(true);
-                  void descargarConstanciaEntrega(ev).then((r) => {
-                    setImprimiendo(false);
-                    if (r.error) toast.error(r.error.message);
-                    else toast.success("Constancia descargada. Imprimila para que la firmen.");
-                  });
+                  setConfirmando(false);
+                  onEntregada(ev);
                 }}
               >
-                <Printer className="mr-1 h-4 w-4" />
-                {imprimiendo ? "Armando…" : "Imprimir constancia"}
+                <CircleCheck className="mr-1 h-4 w-4" />
+                Sí, entregada
               </Button>
-              <Button variant="outline" onClick={() => onVer(ev)}>
-                <Eye className="mr-1 h-4 w-4" />
-                Ver OT
+            </div>
+          </div>
+        ) : ev.tipo === "entrega" ? (
+          <div className="space-y-2 pt-1">
+            <div className="grid auto-cols-fr grid-flow-col gap-2">
+              {ot ? (
+                <>
+                  <BotonAccion icono={<Printer />} onClick={() => setConstanciaAbierta(true)}>
+                    Imprimir constancia
+                  </BotonAccion>
+                  <BotonAccion icono={<Eye />} onClick={() => onVer(ev)}>
+                    Ver OT
+                  </BotonAccion>
+                </>
+              ) : null}
+              <BotonAccion icono={<Pencil />} onClick={() => onEditar(ev)}>
+                {editarLabel}
+              </BotonAccion>
+            </div>
+            {entregaPendiente ? (
+              <Button className="w-full" disabled={busy || motivo !== null} onClick={() => setConfirmando(true)}>
+                <CircleCheck className="h-4 w-4" />
+                Entregada
               </Button>
-            </>
-          ) : null}
-          <Button onClick={() => onEditar(ev)}>
-            <Pencil className="mr-1 h-4 w-4" />
-            {editarLabel}
-          </Button>
-        </div>
+            ) : null}
+            {motivo ? (
+              <p className="text-center text-xs text-amber-700 dark:text-amber-300">
+                No se puede marcar entregada: {motivo.charAt(0).toLowerCase() + motivo.slice(1)}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <div className="flex justify-end pt-1">
+            <Button onClick={() => onEditar(ev)}>
+              <Pencil className="mr-1 h-4 w-4" />
+              {editarLabel}
+            </Button>
+          </div>
+        )}
+
+        {constanciaAbierta ? (
+          <ConstanciaEntregaDialog evento={ev} onClose={() => setConstanciaAbierta(false)} />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

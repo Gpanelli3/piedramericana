@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { formatFechaCorta, otTituloDisplay } from "@/components/produccion/ot-ui";
+import { formatEntregadaEn, formatFechaCorta, otTituloDisplay } from "@/components/produccion/ot-ui";
 import { diasHastaEntrega, type OtProduccionItem } from "@/lib/produccion-api";
 import { avisoBachaPendiente } from "@/lib/bacha-reglas";
 import { chipClaseEtapaOt, etiquetaEtapaOt } from "@/lib/etiquetas-ot";
@@ -74,11 +74,13 @@ function Aviso({ children, tono }: { children: ReactNode; tono: "rojo" | "ambar"
 export function OtListRow({ item, numero, onVer, primaryAction, extra }: Props) {
   const o = item.orden;
   const estado = o.estado as JobStatus;
-  const bachaPendiente = avisoBachaPendiente({
-    bachaRequerida: Boolean(o.bacha_requerida),
-    bachaAsignada: Boolean(o.bacha_id),
-  });
   const entregada = estado === "done";
+  const bachaPendiente = entregada
+    ? null
+    : avisoBachaPendiente({
+        bachaRequerida: Boolean(o.bacha_requerida),
+        bachaAsignada: Boolean(o.bacha_id),
+      });
   const dias = entregada ? null : diasHastaEntrega(o.fecha_programada);
   const m2Distinto = item.m2Obra > 0 && Math.abs(item.m2Dif) >= 0.005;
 
@@ -157,8 +159,11 @@ export function OtListRow({ item, numero, onVer, primaryAction, extra }: Props) 
 
       {/* Fechas */}
       <span className="tabular-nums text-muted-foreground">{formatFechaCorta(o.creado_en)}</span>
-      <span className="tabular-nums text-foreground">
-        {entregada ? formatFechaCorta(o.entregada_en) : formatFechaCorta(o.fecha_programada)}
+      <span
+        className={cn("tabular-nums", entregada ? "font-semibold text-emerald-700 dark:text-emerald-300" : "text-foreground")}
+        title={entregada ? `Entregada ${formatEntregadaEn(o.entregada_en, true)}` : undefined}
+      >
+        {entregada ? formatEntregadaEn(o.entregada_en) : formatFechaCorta(o.fecha_programada)}
       </span>
 
       {/* Días hasta la entrega */}

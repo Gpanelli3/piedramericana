@@ -27,6 +27,7 @@ import {
   type FiltrosLista,
   type OrdenLista,
 } from "@/lib/lista-filtros";
+import { OT_TAB_CHIP } from "@/lib/etiquetas-ot";
 import { cn } from "@/lib/utils";
 import { urlWhatsapp } from "@/lib/whatsapp";
 
@@ -154,6 +155,8 @@ type Props = {
   medicionPorId?: Record<string, MedicionEstado>;
   /** Presupuestos donde el vendedor tiene que confirmar con el cliente el importe que cambió al medir. */
   aConfirmarIds?: Set<string>;
+  /** Presupuestos con la venta entregada completa. */
+  entregadosIds?: Set<string>;
 };
 
 export function PresupuestosLista({
@@ -163,6 +166,7 @@ export function PresupuestosLista({
   onVerResumen,
   medicionPorId,
   aConfirmarIds,
+  entregadosIds,
 }: Props) {
   const [q, setQ] = useState("");
   const [soloAConfirmar, setSoloAConfirmar] = useState(false);
@@ -310,6 +314,10 @@ export function PresupuestosLista({
                             className="border-amber-300 bg-amber-50 text-[10px] font-medium text-amber-900"
                           >
                             Confirmar con el cliente
+                          </Badge>
+                        ) : entregadosIds?.has(r.id) ? (
+                          <Badge variant="outline" className={cn("text-[10px] font-medium", OT_TAB_CHIP.entregadas)}>
+                            Entregada
                           </Badge>
                         ) : medicionPorId && medEstado !== "sin_solicitar" ? (
                           <Badge variant="outline" className="text-[10px] font-medium">

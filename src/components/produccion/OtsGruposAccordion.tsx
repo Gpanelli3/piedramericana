@@ -109,8 +109,11 @@ export function OtsGruposAccordion({
           const vendedor = g.ots.map((o) => real(o.vendedorLabel)).find(Boolean) ?? "";
           const m2Obra = g.ots.reduce((s, o) => s + (o.m2Obra > 0 ? o.m2Obra : o.m2Venta), 0);
           const hayAlerta = g.ots.some(
-            (o) => o.orden.bloqueada || (o.orden.bacha_requerida && !o.orden.bacha_id),
+            (o) =>
+              o.orden.estado !== "done" &&
+              (o.orden.bloqueada || (o.orden.bacha_requerida && !o.orden.bacha_id)),
           );
+          const todoEntregado = g.ots.length > 0 && g.ots.every((o) => o.orden.estado === "done");
           return (
             <Collapsible
               key={g.ventaId}
@@ -127,7 +130,7 @@ export function OtsGruposAccordion({
               <div
                 className={cn(
                   "overflow-hidden rounded-xl border border-border border-l-4 bg-card shadow-sm",
-                  hayAlerta ? "border-l-rose-400" : "border-l-amber-500",
+                  hayAlerta ? "border-l-rose-400" : todoEntregado ? "border-l-emerald-500" : "border-l-amber-500",
                 )}
               >
                 <CollapsibleTrigger asChild>

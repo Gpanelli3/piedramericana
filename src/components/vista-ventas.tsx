@@ -19,7 +19,7 @@ import {
   eliminarPresupuestoPendiente,
   type PresupuestoRowLista,
 } from "@/lib/presupuestos-api";
-import { aprobarPresupuestoConVentaInicial } from "@/lib/ventas-api";
+import { aprobarPresupuestoConVentaInicial, listarPresupuestosEntregados } from "@/lib/ventas-api";
 import { enviarAProduccionSiCorresponde } from "@/lib/produccion-api";
 import {
   listarColaMedicion,
@@ -55,16 +55,18 @@ export function VistaVentas() {
     queryKey: queryKeys.ventasLista,
     enabled: isSupabaseConfigured,
     queryFn: async () => {
-      const [lista, med, cola] = await Promise.all([
+      const [lista, med, cola, entregados] = await Promise.all([
         listPresupuestosLista(),
         listarEstadosMedicion(),
         listarColaMedicion(),
+        listarPresupuestosEntregados(),
       ]);
       if (lista.error) throw lista.error;
       return {
         rows: lista.data ?? [],
         medicionPorId: med.error ? {} : med.data,
         conformidadItems: cola.error ? [] : cola.data.filter(esperaConformidad),
+        entregados: entregados.data,
       };
     },
   });
@@ -81,6 +83,8 @@ export function VistaVentas() {
     () => new Set(conformidadItems.map((i) => i.presupuestoId)),
     [conformidadItems],
   );
+
+  const entregadosIds = useMemo(() => new Set(listaQuery.data?.entregados ?? []), [listaQuery.data?.entregados]);
 
   const [detalleId, setDetalleId] = useState<string | null>(null);
   const [detalleRefresh, setDetalleRefresh] = useState(0);
@@ -288,6 +292,7 @@ export function VistaVentas() {
             onVerResumen={abrirResumenPorId}
             medicionPorId={medicionPorId}
             aConfirmarIds={aConfirmarIds}
+            entregadosIds={entregadosIds}
           />
         )}
       </main>

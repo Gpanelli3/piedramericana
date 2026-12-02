@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { otMasAtrasada } from "@/lib/etiquetas-ot";
 import {
   adjuntarComprobanteMovimiento,
   listCuentasActivas,
@@ -201,6 +202,17 @@ async function revertirAprobacionSinPagos(presupuestoId: string, totalAnterior: 
   return !up.error;
 }
 
+/** Presupuestos cuya venta ya se entregó completa (todas sus OTs). */
+export async function listarPresupuestosEntregados(): Promise<{ data: string[]; error: Error | null }> {
+  // "finalizado" es como quedaban las ventas entregadas antes de existir "entregado".
+  const { data, error } = await supabase
+    .from("ventas")
+    .select("presupuesto_id")
+    .in("estado", ["entregado", "finalizado"]);
+  if (error) return { data: [], error: new Error(error.message) };
+  return { data: (data ?? []).map((v) => v.presupuesto_id), error: null };
+}
+
 export type VentaResumenMerged = {
   venta_id: string | null;
   venta_estado: VentaEstado | null;
@@ -273,15 +285,16 @@ export async function mergeVentasResumenIntoPresupuestos<
   /** Si la tabla OT aún no existe en el proyecto, el listado no debe fallar. */
   const filasOt = !otRes.error && otRes.data ? otRes.data : [];
 
-  const otPorVenta = new Map<string, OtResumenPorVenta>();
+  const otsPorVenta = new Map<string, OtResumenPorVenta[]>();
   filasOt.forEach((j) => {
-    if (j.venta_id && j.id && !otPorVenta.has(j.venta_id)) {
-      otPorVenta.set(j.venta_id, {
-        id: j.id,
-        etapa: typeof j.etapa === "string" ? j.etapa : null,
-        estado: (j.estado as JobStatus) ?? null,
-      });
-    }
+    if (!j.venta_id || !j.id) return;
+    const ots = otsPorVenta.get(j.venta_id) ?? [];
+    ots.push({
+      id: j.id,
+      etapa: typeof j.etapa === "string" ? j.etapa : null,
+      estado: (j.estado as JobStatus) ?? null,
+    });
+    otsPorVenta.set(j.venta_id, ots);
   });
 
   return rows.map((r) => {
@@ -301,7 +314,7 @@ export async function mergeVentasResumenIntoPresupuestos<
     }
     const saldoNum = Number.isFinite(r.total) ? r.total - totalMis : null;
     const pct = r.total > 0 ? Math.min(100, (totalMis / r.total) * 100) : null;
-    const ot = otPorVenta.get(venta.id);
+    const ot = otMasAtrasada(otsPorVenta.get(venta.id) ?? []);
     return {
       ...r,
       venta_id: venta.id,
@@ -1120,6 +1133,7 @@ export type OtPanelResumen = {
   motivo_bloqueo: string | null;
   medidas_confirmadas: boolean;
   fecha_programada: string | null;
+  entregada_en: string | null;
   tipo: "normal" | "reposicion";
 };
 
@@ -1129,7 +1143,7 @@ export async function listOtsPorVenta(
   const { data, error } = await supabase
     .from("ordenes_trabajo")
     .select(
-      "id, titulo, estado, etapa, pausada, bloqueada, motivo_bloqueo, medidas_confirmadas, fecha_programada, tipo",
+      "id, titulo, estado, etapa, pausada, bloqueada, motivo_bloqueo, medidas_confirmadas, fecha_programada, entregada_en, tipo",
     )
     .eq("venta_id", ventaId)
     .order("creado_en", { ascending: true });
@@ -1145,6 +1159,7 @@ export async function listOtsPorVenta(
       motivo_bloqueo: row.motivo_bloqueo ?? null,
       medidas_confirmadas: Boolean(row.medidas_confirmadas),
       fecha_programada: row.fecha_programada,
+      entregada_en: row.entregada_en,
       tipo: row.tipo === "reposicion" ? "reposicion" : "normal",
     })),
     error: null,

@@ -27,48 +27,52 @@ export function descargarBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** Con varios elementos, cada uno empieza en una página nueva. */
 export async function elementoComoPdfBlob(
-  elemento: HTMLElement,
+  elemento: HTMLElement | HTMLElement[],
   nombreArchivo: string,
 ): Promise<{ blob: Blob; filename: string }> {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
     import("html2canvas-pro"),
     import("jspdf"),
   ]);
-  const canvas = await html2canvas(elemento, {
-    scale: 2,
-    useCORS: true,
-    backgroundColor: "#ffffff",
-    logging: false,
-    onclone(_doc, cloned) {
-      cloned.style.boxShadow = "none";
-      cloned.style.maxHeight = "none";
-      cloned.style.overflow = "visible";
-    },
-  });
+  const elementos = Array.isArray(elemento) ? elemento : [elemento];
+  if (elementos.length === 0) throw new Error("No se pudo generar el PDF del documento.");
 
-  if (canvas.width < 8 || canvas.height < 8) {
-    throw new Error("No se pudo generar el PDF del documento.");
-  }
-
-  const imgData = canvas.toDataURL("image/jpeg", 0.92);
   const pdf = new jsPDF({ orientation: "p", unit: "mm", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
-  const imgWidth = pageWidth;
-  const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
-  let heightLeft = imgHeight;
-  let position = 0;
+  for (const [i, el] of elementos.entries()) {
+    const canvas = await html2canvas(el, {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: "#ffffff",
+      logging: false,
+      onclone(_doc, cloned) {
+        cloned.style.boxShadow = "none";
+        cloned.style.maxHeight = "none";
+        cloned.style.overflow = "visible";
+      },
+    });
 
-  pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight);
-  heightLeft -= pageHeight;
+    if (canvas.width < 8 || canvas.height < 8) {
+      throw new Error("No se pudo generar el PDF del documento.");
+    }
 
-  while (heightLeft > 0.5) {
-    position = heightLeft - imgHeight;
-    pdf.addPage();
-    pdf.addImage(imgData, "JPEG", 0, position, imgWidth, imgHeight);
-    heightLeft -= pageHeight;
+    const imgData = canvas.toDataURL("image/jpeg", 0.92);
+    const imgWidth = pageWidth;
+    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+    if (i > 0) pdf.addPage();
+    pdf.addImage(imgData, "JPEG", 0, 0, imgWidth, imgHeight);
+    let heightLeft = imgHeight - pageHeight;
+
+    while (heightLeft > 0.5) {
+      pdf.addPage();
+      pdf.addImage(imgData, "JPEG", 0, heightLeft - imgHeight, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+    }
   }
 
   const filename = nombreArchivoPdf(nombreArchivo);

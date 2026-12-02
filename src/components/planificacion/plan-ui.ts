@@ -38,6 +38,13 @@ export const COLOR_TAREA = {
   chip: "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
 };
 
+/** Ya entregado o hecho: verde, para que no se confunda con algo cancelado. */
+export const COLOR_HECHO = {
+  fondo: "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950",
+  chip: "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-700 dark:bg-emerald-700",
+  icono: "text-emerald-600 dark:text-emerald-400",
+};
+
 // ─── Arrastrar y soltar ─────────────────────────────────────
 
 export type PlanDragPayload =
