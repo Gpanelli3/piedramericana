@@ -1,5 +1,6 @@
 "use client";
 
+import { formatFechaCorta } from "@/components/produccion/ot-ui";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -56,7 +57,7 @@ export function CanteraLotesYProcesar({
               <TableBody>
                 {!lotes.length ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center text-sm text-muted-foreground py-12">
+                    <TableCell colSpan={7} className="text-center text-muted-foreground py-12">
                       {loading ? "Cargando lotes…" : "Aún no hay ingresos. Usá el botón \"Nuevo ingreso\" para empezar."}
                     </TableCell>
                   </TableRow>
@@ -66,14 +67,14 @@ export function CanteraLotesYProcesar({
                     const agotado = l.qty_kg_remaining <= 0;
                     return (
                       <TableRow key={l.id}>
-                        <TableCell className="text-sm whitespace-nowrap">{l.issue_date}</TableCell>
-                        <TableCell className="text-sm max-w-[14rem] truncate font-medium">
+                        <TableCell className="whitespace-nowrap tabular-nums">{formatFechaCorta(l.issue_date)}</TableCell>
+                        <TableCell className="max-w-[14rem] truncate font-medium">
                           {l.material_name ?? l.material_id.slice(0, 8)}
                         </TableCell>
-                        <TableCell className="text-sm text-right tabular-nums">
+                        <TableCell className="text-right tabular-nums">
                           {l.qty_kg_initial.toLocaleString("es-AR", { maximumFractionDigits: 1 })}
                         </TableCell>
-                        <TableCell className="text-sm text-right tabular-nums font-medium">
+                        <TableCell className="text-right tabular-nums font-medium">
                           {l.qty_kg_remaining.toLocaleString("es-AR", { maximumFractionDigits: 1 })}
                         </TableCell>
                         <TableCell>
@@ -85,10 +86,10 @@ export function CanteraLotesYProcesar({
                             <Badge variant="success">Disponible</Badge>
                           )}
                         </TableCell>
-                        <TableCell className="text-sm truncate max-w-[10rem]">
+                        <TableCell className="truncate max-w-[10rem]">
                           {l.supplier_name ?? "—"}
                         </TableCell>
-                        <TableCell className="text-sm truncate max-w-[10rem]">
+                        <TableCell className="truncate max-w-[10rem]">
                           {l.receipt_ref ?? "—"}
                         </TableCell>
                       </TableRow>
@@ -123,21 +124,21 @@ export function CanteraLotesYProcesar({
               <TableBody>
                 {!procesamientos.length ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center text-sm text-muted-foreground py-12">
+                    <TableCell colSpan={4} className="text-center text-muted-foreground py-12">
                       Aún no hay procesamientos. Usá el botón "Procesar" para registrar uno.
                     </TableCell>
                   </TableRow>
                 ) : (
                   procesamientos.map((p) => (
                     <TableRow key={p.id}>
-                      <TableCell className="text-sm whitespace-nowrap">{p.issue_date}</TableCell>
-                      <TableCell className="text-sm max-w-[10rem] truncate">
+                      <TableCell className="whitespace-nowrap tabular-nums">{formatFechaCorta(p.issue_date)}</TableCell>
+                      <TableCell className="max-w-[10rem] truncate">
                         {p.material_bruto_name ?? p.material_bruto_id.slice(0, 8)}
                       </TableCell>
-                      <TableCell className="text-sm text-right tabular-nums">
+                      <TableCell className="text-right tabular-nums">
                         {p.qty_kg_consumidos.toLocaleString("es-AR", { maximumFractionDigits: 2 })}
                       </TableCell>
-                      <TableCell className="text-sm">
+                      <TableCell>
                         {p.lineas.length === 0
                           ? "—"
                           : p.lineas

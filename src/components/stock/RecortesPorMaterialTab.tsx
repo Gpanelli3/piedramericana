@@ -162,10 +162,10 @@ export function RecortesPorMaterialTab({ materiales, onCommitted }: RecortesPorM
         </Select>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border">
-        <Table className="min-w-[720px] text-xs">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
+        <Table compacta className="min-w-[720px] text-xs">
           <TableHeader>
-            <TableRow className="bg-muted/45 hover:bg-muted/45 [&_th]:py-2">
+            <TableRow className="[&_th]:py-2">
               <TableHead className="min-w-[140px]">Material</TableHead>
               <TableHead className="w-24">Largo cm</TableHead>
               <TableHead className="w-24">Ancho cm</TableHead>

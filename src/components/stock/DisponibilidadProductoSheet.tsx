@@ -110,32 +110,32 @@ export function DisponibilidadProductoSheet({ producto, open, onOpenChange }: Pr
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 OTs
               </p>
-              <div className="overflow-x-auto rounded-lg border border-border">
+              <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/40 hover:bg-muted/40">
-                      <TableHead className="text-xs">OT</TableHead>
-                      <TableHead className="text-right text-xs">Reservado</TableHead>
-                      <TableHead className="text-right text-xs">Consumido</TableHead>
+                    <TableRow>
+                      <TableHead>OT</TableHead>
+                      <TableHead className="text-right">Reservado</TableHead>
+                      <TableHead className="text-right">Consumido</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {!detalle || detalle.ots.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={3} className="py-6 text-center text-xs text-muted-foreground">
+                        <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
                           Ninguna OT usó este producto todavía.
                         </TableCell>
                       </TableRow>
                     ) : (
                       detalle.ots.map((ot) => (
                         <TableRow key={ot.ot_id}>
-                          <TableCell className="text-xs font-medium">{ot.ot_titulo}</TableCell>
-                          <TableCell className="text-right text-xs tabular-nums">
+                          <TableCell className="font-medium">{ot.ot_titulo}</TableCell>
+                          <TableCell className="text-right tabular-nums">
                             {ot.qty_reservada > 0
                               ? formatQtyUnidad(ot.qty_reservada, producto.unit)
                               : "—"}
                           </TableCell>
-                          <TableCell className="text-right text-xs tabular-nums">
+                          <TableCell className="text-right tabular-nums">
                             {ot.qty_consumida > 0
                               ? formatQtyUnidad(ot.qty_consumida, producto.unit)
                               : "—"}

@@ -143,11 +143,11 @@ export function FinanzasTarjetaPendiente({ onAcreditado }: Props) {
                       aria-label={`Seleccionar cobro ${m.fecha}`}
                     />
                   </TableCell>
-                  <TableCell className="tabular-nums text-sm">{formatFechaCorta(m.fecha)}</TableCell>
-                  <TableCell className="max-w-[280px] truncate text-sm text-muted-foreground">
+                  <TableCell className="tabular-nums">{formatFechaCorta(m.fecha)}</TableCell>
+                  <TableCell className="max-w-[280px] truncate text-muted-foreground">
                     {m.descripcion ?? "Cobro con tarjeta"}
                   </TableCell>
-                  <TableCell className="text-right text-sm tabular-nums">
+                  <TableCell className="text-right tabular-nums">
                     {formatMonto(Number(m.monto), m.moneda)}
                   </TableCell>
                   <TableCell>

@@ -96,7 +96,7 @@ export function IncentivosCatalogo() {
         <p className="text-xs text-muted-foreground">Pesos de este mes</p>
         <p className="mt-1 text-lg font-semibold tabular-nums">{formatPesos(totalMes)}</p>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-border bg-white">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
         <Table>
           <TableHeader>
             <TableRow>
@@ -110,13 +110,13 @@ export function IncentivosCatalogo() {
           <TableBody>
             {cargando ? (
               <TableRow>
-                <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
                   Cargando…
                 </TableCell>
               </TableRow>
             ) : filas.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
                   Todavía no hay incentivos.
                 </TableCell>
               </TableRow>

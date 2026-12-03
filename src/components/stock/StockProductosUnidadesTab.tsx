@@ -20,21 +20,21 @@ type Props = {
 
 export function StockProductosUnidadesTab({ productos, loading, error, onOpenProducto }: Props) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <TableRow>
+              <TableHead>
                 Producto
               </TableHead>
-              <TableHead className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <TableHead>
                 Unidad
               </TableHead>
-              <TableHead className="text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <TableHead className="text-right">
                 Disponible
               </TableHead>
-              <TableHead className="pr-4 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <TableHead className="text-right">
                 Reservado
               </TableHead>
             </TableRow>
@@ -42,19 +42,19 @@ export function StockProductosUnidadesTab({ productos, loading, error, onOpenPro
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
                   Cargando productos…
                 </TableCell>
               </TableRow>
             ) : error ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-8 text-center text-sm text-destructive">
+                <TableCell colSpan={4} className="py-8 text-center text-destructive">
                   {error}
                 </TableCell>
               </TableRow>
             ) : productos.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
                   Sin productos en stock. Se cargan al procesar un lote en Cantera.
                 </TableCell>
               </TableRow>
@@ -65,17 +65,17 @@ export function StockProductosUnidadesTab({ productos, loading, error, onOpenPro
                   className={onOpenProducto ? "cursor-pointer hover:bg-muted/40" : "hover:bg-muted/40"}
                   onClick={onOpenProducto ? () => onOpenProducto(p) : undefined}
                 >
-                  <TableCell className="pl-4 text-sm">
+                  <TableCell>
                     <span className="inline-flex items-center gap-2 font-medium text-foreground">
                       <Package className="h-4 w-4 shrink-0 text-primary" />
                       {p.name}
                     </span>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{p.unit}</TableCell>
-                  <TableCell className="text-right text-sm font-semibold tabular-nums">
+                  <TableCell className="text-muted-foreground">{p.unit}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">
                     {formatQtyUnidad(p.qty_disponible, p.unit)}
                   </TableCell>
-                  <TableCell className="pr-4 text-right text-sm tabular-nums text-muted-foreground">
+                  <TableCell className="text-right tabular-nums text-muted-foreground">
                     {p.qty_reservada > 0 ? formatQtyUnidad(p.qty_reservada, p.unit) : "—"}
                   </TableCell>
                 </TableRow>

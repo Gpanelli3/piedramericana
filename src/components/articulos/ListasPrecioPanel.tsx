@@ -235,7 +235,7 @@ export function ListasPrecioPanel() {
           Cargando precios…
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
           <Table>
             <TableHeader>
               <TableRow>
@@ -254,7 +254,7 @@ export function ListasPrecioPanel() {
                   className="cursor-pointer"
                   onClick={() => abrirPiedra(f.material_id)}
                 >
-                  <TableCell className="font-mono text-xs">{f.codigo ?? "—"}</TableCell>
+                  <TableCell className="tabular-nums">{f.codigo ?? "—"}</TableCell>
                   <TableCell className="font-medium">{f.name}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {f.precio != null ? (

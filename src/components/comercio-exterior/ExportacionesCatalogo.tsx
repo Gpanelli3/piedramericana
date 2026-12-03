@@ -199,7 +199,7 @@ export function ExportacionesCatalogo() {
           Configurá Supabase para ver y editar las exportaciones.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-white">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
           <Table>
             <TableHeader>
               <TableRow>

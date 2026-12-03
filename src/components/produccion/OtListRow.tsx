@@ -4,32 +4,36 @@ import { Button } from "@/components/ui/button";
 import { formatEntregadaEn, formatFechaCorta, otTituloDisplay } from "@/components/produccion/ot-ui";
 import { diasHastaEntrega, type OtProduccionItem } from "@/lib/produccion-api";
 import { avisoBachaPendiente } from "@/lib/bacha-reglas";
-import { chipClaseEtapaOt, etiquetaEtapaOt } from "@/lib/etiquetas-ot";
 import type { JobStatus } from "@/types/database";
 import { cn } from "@/lib/utils";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 
 /** Columnas compartidas por la cabecera y las filas de la tabla de OTs. */
-export const OT_GRID_COLS =
-  "grid grid-cols-[minmax(13rem,2fr)_7.5rem_minmax(8rem,1.3fr)_4rem_4rem_5.5rem_5.5rem_3.5rem_minmax(5.5rem,auto)] items-center gap-x-3";
+const OT_GRID_CON_ACCIONES =
+  "grid-cols-[minmax(15rem,2.4fr)_minmax(8rem,1.3fr)_4rem_4rem_5.5rem_5.5rem_3.5rem_minmax(5.5rem,auto)]";
+const OT_GRID_SIN_ACCIONES =
+  "grid-cols-[minmax(14rem,2.4fr)_minmax(6rem,1.3fr)_3.5rem_3.5rem_5.25rem_5.25rem_3rem]";
 
-export function OtTablaCabecera() {
+function gridCols(conAcciones: boolean) {
+  return cn("grid items-center gap-x-3", conAcciones ? OT_GRID_CON_ACCIONES : OT_GRID_SIN_ACCIONES);
+}
+
+export function OtTablaCabecera({ conAcciones = true }: { conAcciones?: boolean }) {
   return (
     <div
       className={cn(
-        OT_GRID_COLS,
-        "border-b border-border/70 bg-muted/20 px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground",
+        gridCols(conAcciones),
+        "pb-1 pl-12 pr-5 pt-1 text-xs font-medium text-muted-foreground",
       )}
     >
       <span>OT / Trabajo</span>
-      <span>Etapa</span>
       <span>Material</span>
       <span className="text-right">m² vta</span>
       <span className="text-right">m² obra</span>
       <span>Ingreso</span>
       <span>Entrega</span>
       <span className="text-right">Días</span>
-      <span />
+      {conAcciones ? <span /> : null}
     </div>
   );
 }
@@ -45,6 +49,8 @@ type Props = {
     disabled?: boolean;
   };
   extra?: ReactNode;
+  /** Sin columna de acciones: la fila se abre tocándola. */
+  conAcciones?: boolean;
 };
 
 function esControl(target: EventTarget | null) {
@@ -60,10 +66,10 @@ function Aviso({ children, tono }: { children: ReactNode; tono: "rojo" | "ambar"
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-full border px-2 py-px text-[10px] font-semibold uppercase tracking-wide",
-        tono === "rojo" && "border-rose-200 bg-rose-50 text-rose-700",
-        tono === "ambar" && "border-amber-200 bg-amber-50 text-amber-800",
-        tono === "azul" && "border-sky-200 bg-sky-50 text-sky-800",
+        "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium",
+        tono === "rojo" && "bg-destructive/10 text-destructive",
+        tono === "ambar" && "bg-warning-soft text-warning-strong",
+        tono === "azul" && "bg-info-soft text-info-strong",
       )}
     >
       {children}
@@ -71,7 +77,7 @@ function Aviso({ children, tono }: { children: ReactNode; tono: "rojo" | "ambar"
   );
 }
 
-export function OtListRow({ item, numero, onVer, primaryAction, extra }: Props) {
+export function OtListRow({ item, numero, onVer, primaryAction, extra, conAcciones = true }: Props) {
   const o = item.orden;
   const estado = o.estado as JobStatus;
   const entregada = estado === "done";
@@ -103,17 +109,17 @@ export function OtListRow({ item, numero, onVer, primaryAction, extra }: Props) 
       onClick={onRowClick}
       onKeyDown={onRowKeyDown}
       className={cn(
-        OT_GRID_COLS,
-        "group cursor-pointer border-b border-border/50 px-4 py-2.5 text-sm transition-colors last:border-b-0 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        gridCols(conAcciones),
+        "group cursor-pointer py-2.5 pl-12 pr-5 text-sm transition-colors hover:bg-accent/10 focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       )}
     >
       {/* OT / Trabajo */}
       <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-baseline gap-2">
           {numero ? (
             <span className="shrink-0 text-xs font-bold tabular-nums text-muted-foreground">OT {numero}</span>
           ) : null}
-          <span className="truncate font-medium text-foreground underline-offset-2 group-hover:underline">
+          <span className="min-w-0 break-words font-semibold text-foreground underline-offset-2 group-hover:underline">
             {otTituloDisplay(item)}
           </span>
         </div>
@@ -128,18 +134,6 @@ export function OtListRow({ item, numero, onVer, primaryAction, extra }: Props) 
           </div>
         ) : null}
       </div>
-
-      {/* Etapa */}
-      <span>
-        <span
-          className={cn(
-            "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold",
-            chipClaseEtapaOt(o.etapa, estado),
-          )}
-        >
-          {etiquetaEtapaOt(String(o.etapa), estado)}
-        </span>
-      </span>
 
       {/* Material */}
       <span className="truncate text-muted-foreground" title={item.materialLabel}>
@@ -181,21 +175,23 @@ export function OtListRow({ item, numero, onVer, primaryAction, extra }: Props) 
       </span>
 
       {/* Acción */}
-      <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-        {extra}
-        {primaryAction ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8"
-            disabled={primaryAction.disabled}
-            onClick={primaryAction.onClick}
-          >
-            {primaryAction.label}
-          </Button>
-        ) : null}
-      </div>
+      {conAcciones ? (
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {extra}
+          {primaryAction ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8"
+              disabled={primaryAction.disabled}
+              onClick={primaryAction.onClick}
+            >
+              {primaryAction.label}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

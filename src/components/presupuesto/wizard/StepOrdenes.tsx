@@ -216,7 +216,7 @@ export function StepOrdenes({
                     <CollapsibleContent>
                       <div className="bg-card">
                         <div className="overflow-x-auto">
-                          <Table className="text-xs min-w-[58rem]">
+                          <Table compacta className="text-xs min-w-[58rem]">
                             <TableHeader>
                               <TableRow className="border-b border-border/60 bg-muted/45 hover:bg-muted/45 [&_th]:h-8 [&_th]:py-1.5 [&_th]:text-[10px] [&_th]:font-medium [&_th]:text-muted-foreground [&_th]:uppercase [&_th]:tracking-wide first:[&_th]:pl-3 last:[&_th]:pr-3">
                                 <TableHead className="w-8 whitespace-nowrap">#</TableHead>

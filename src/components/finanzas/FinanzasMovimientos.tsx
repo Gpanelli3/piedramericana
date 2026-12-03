@@ -201,7 +201,7 @@ export function FinanzasMovimientos({
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
         <Table>
           <TableHeader>
             <TableRow>
@@ -219,7 +219,7 @@ export function FinanzasMovimientos({
           <TableBody>
             {filtrados.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="py-10 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
                   {cargando ? "Cargando…" : "Sin movimientos."}
                 </TableCell>
               </TableRow>
@@ -233,7 +233,7 @@ export function FinanzasMovimientos({
                     className="cursor-pointer"
                     onClick={() => onAbrirMovimiento(m)}
                   >
-                    <TableCell className="tabular-nums text-sm">{formatFechaCorta(m.fecha)}</TableCell>
+                    <TableCell className="tabular-nums">{formatFechaCorta(m.fecha)}</TableCell>
                     <TableCell>
                       <Badge variant={salida ? "soft" : "success"}>{etiquetaTipoMov(m.tipo)}</Badge>
                     </TableCell>
@@ -242,10 +242,10 @@ export function FinanzasMovimientos({
                         {contraparteDesdeMovimiento(m, suppliersById, contrapartes)}
                       </p>
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    <TableCell className="text-muted-foreground">
                       {cuenta ? etiquetaCajon(cuenta) : "—"}
                     </TableCell>
-                    <TableCell className="text-sm">{etiquetaMetodo(m.metodo)}</TableCell>
+                    <TableCell>{etiquetaMetodo(m.metodo)}</TableCell>
                     <TableCell
                       className={cn(
                         "text-right text-sm font-semibold tabular-nums",
@@ -255,7 +255,7 @@ export function FinanzasMovimientos({
                       {salida ? "−" : "+"}
                       {formatMonto(Number(m.monto), m.moneda)}
                     </TableCell>
-                    <TableCell className="max-w-[180px] truncate text-sm text-muted-foreground">
+                    <TableCell className="max-w-[180px] truncate text-muted-foreground">
                       {m.descripcion ?? "—"}
                     </TableCell>
                     <TableCell>

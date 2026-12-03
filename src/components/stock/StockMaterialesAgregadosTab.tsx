@@ -108,11 +108,7 @@ export function StockMaterialesAgregadosTab({
     column: SortKey;
     align?: "left" | "right";
   }) => (
-    <TableHead
-      className={`text-xs font-semibold uppercase tracking-wide text-muted-foreground ${
-        align === "right" ? "text-right" : ""
-      } ${column === "materialLabel" ? "pl-4" : ""} ${column === "costoUsdTotal" ? "pr-4" : ""}`}
-    >
+    <TableHead className={align === "right" ? "text-right" : undefined}>
       <button
         type="button"
         className={`inline-flex items-center gap-1 hover:text-foreground ${
@@ -127,7 +123,7 @@ export function StockMaterialesAgregadosTab({
   );
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
       <div className="border-b border-border px-4 py-3">
         <div className="relative w-full sm:w-56">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -143,7 +139,7 @@ export function StockMaterialesAgregadosTab({
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
-            <TableRow className="hover:bg-transparent">
+            <TableRow>
               <SortHead label="Material" column="materialLabel" />
               <SortHead label="Familia" column="familia" />
               <SortHead label="Código" column="codigo" />
@@ -157,7 +153,7 @@ export function StockMaterialesAgregadosTab({
           <TableBody>
             {filas.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
                   {q.trim() ? `No hay resultados para «${q}».` : "Sin materiales en stock."}
                 </TableCell>
               </TableRow>
@@ -165,16 +161,16 @@ export function StockMaterialesAgregadosTab({
               filas.map((row) => (
                 <TableRow
                   key={row.materialLabel}
-                  className="cursor-pointer hover:bg-muted/40"
+                  className="cursor-pointer"
                   onClick={() => navigate(`/stock/material/${encodeURIComponent(row.materialLabel)}`)}
                 >
-                  <TableCell className="pl-4 text-sm">
+                  <TableCell>
                     <span className="inline-flex items-center gap-2 font-medium text-foreground">
                       <Box className="h-4 w-4 shrink-0 text-primary" />
                       {row.materialLabel}
                     </span>
                   </TableCell>
-                  <TableCell className="text-sm">
+                  <TableCell>
                     {row.familia ? (
                       <span className="inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground">
                         {row.familia}
@@ -183,22 +179,22 @@ export function StockMaterialesAgregadosTab({
                       <span className="text-muted-foreground">—</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground tabular-nums">
+                  <TableCell className="text-muted-foreground tabular-nums">
                     {dash(row.codigo)}
                   </TableCell>
-                  <TableCell className="text-right text-sm tabular-nums font-medium">
+                  <TableCell className="text-right tabular-nums font-medium">
                     {row.planchasDisponibles}
                   </TableCell>
-                  <TableCell className="text-right text-sm tabular-nums text-muted-foreground">
+                  <TableCell className="text-right tabular-nums text-muted-foreground">
                     {row.retazosCount > 0 ? row.retazosCount : "—"}
                   </TableCell>
-                  <TableCell className="text-right text-sm tabular-nums font-semibold">
+                  <TableCell className="text-right tabular-nums font-medium">
                     {formatM2(row.m2Disponibles)}
                   </TableCell>
-                  <TableCell className="text-right text-sm tabular-nums text-muted-foreground">
+                  <TableCell className="text-right tabular-nums text-muted-foreground">
                     {row.m2Reservados > 0 ? formatM2(row.m2Reservados) : "—"}
                   </TableCell>
-                  <TableCell className="pr-4 text-right text-sm tabular-nums font-medium">
+                  <TableCell className="text-right tabular-nums font-medium">
                     {formatUsd(row.costoUsdTotal)}
                   </TableCell>
                 </TableRow>

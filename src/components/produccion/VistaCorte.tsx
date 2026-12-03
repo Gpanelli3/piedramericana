@@ -29,10 +29,6 @@ export function VistaCorte() {
               item={item}
               onVer={onVer}
               numero={numero}
-              primaryAction={{
-                label: "Abrir",
-                onClick: onVer,
-              }}
               extra={
                 item.orden.requiere_reserva_stock ? (
                   <p className="text-[11px] text-amber-700 dark:text-amber-300">

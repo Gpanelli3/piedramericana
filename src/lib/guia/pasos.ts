@@ -276,7 +276,7 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
       elemento: '[data-guia="produccion-etapas"]',
       titulo: "Etapas",
       texto:
-        "Cuántas órdenes hay en cada etapa. Tocá una tarjeta para ver solo esas. También están en el menú, dentro de Órdenes de Trabajo.",
+        "Cuántas órdenes hay en cada etapa. Tocá una pestaña para ver solo esas. También están en el menú, dentro de Órdenes de Trabajo.",
       lado: "bottom",
     },
   ],

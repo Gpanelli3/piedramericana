@@ -1,26 +1,63 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { OtDetalleDialog } from "@/components/produccion/OtDetalleDialog";
-import { chipClaseEtapaOt, etiquetaEtapaOt } from "@/lib/etiquetas-ot";
+import { EtapaOt } from "@/components/produccion/EtapaOt";
+import { tabProduccionDesdeOt } from "@/lib/clients-api";
 import { leerRetornoOt } from "@/lib/retorno-ot-dialog";
 import type { OtProduccionItem, VentaGrupoOt } from "@/lib/produccion-api";
 import type { JobStatus } from "@/types/database";
+import { PRODUCCION_OT_LABELS } from "@/types/workspace";
 import { cn } from "@/lib/utils";
-import { ChevronDown, MapPin, Phone, User } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { OtTablaCabecera } from "@/components/produccion/OtListRow";
 
-function chipEtapa(etapa: string | null, estado: JobStatus | null) {
-  const key =
-    estado === "done" ? "done" : estado === "cancelled" ? "cancelled" : etapa || "sin";
-  return { key, className: chipClaseEtapaOt(etapa, estado) };
+/** Etapas de la venta con su cantidad de OTs (p. ej. "Producción 3", "Instalaciones 1"). */
+function etapasDeVenta(ots: OtProduccionItem[]) {
+  const map = new Map<string, { key: string; etapa: string; estado: JobStatus; n: number }>();
+  for (const { orden } of ots) {
+    const estado = orden.estado as JobStatus;
+    const etapa = String(orden.etapa);
+    const key = estado === "done" || estado === "cancelled" ? estado : etapa;
+    const prev = map.get(key);
+    if (prev) prev.n += 1;
+    else map.set(key, { key, etapa, estado, n: 1 });
+  }
+  return [...map.values()];
 }
+
+/** Lo que frena la venta: retenida o con una bacha sin asignar. */
+function avisosDeVenta(ots: OtProduccionItem[]): string[] {
+  const vigentes = ots.filter((o) => o.orden.estado !== "done");
+  const retenida = vigentes.some(
+    ({ orden }) =>
+      tabProduccionDesdeOt({
+        estado: orden.estado as JobStatus,
+        etapa: String(orden.etapa),
+        bloqueada: Boolean(orden.bloqueada),
+        pausada: Boolean(orden.pausada),
+      }) === "venta_retenida",
+  );
+  const faltaBacha = vigentes.some(({ orden }) => orden.bacha_requerida && !orden.bacha_id);
+  return [
+    ...(retenida ? [PRODUCCION_OT_LABELS.venta_retenida] : []),
+    ...(faltaBacha ? ["Falta bacha"] : []),
+  ];
+}
+
+const datoReal = (s: string | null | undefined) => {
+  const t = (s ?? "").trim();
+  return t && t !== "—" && t !== "-" ? t : "";
+};
 
 type Props = {
   grupos: VentaGrupoOt[];
@@ -29,6 +66,8 @@ type Props = {
   renderRow: (item: OtProduccionItem, ctx: { onVer: () => void; numero: number }) => ReactNode;
   onChanged: () => void;
   permitirEntregar?: boolean;
+  /** Deja lugar para botones o avisos al final de cada OT. */
+  conAcciones?: boolean;
 };
 
 export function OtsGruposAccordion({
@@ -38,6 +77,7 @@ export function OtsGruposAccordion({
   renderRow,
   onChanged,
   permitirEntregar = true,
+  conAcciones = true,
 }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -66,6 +106,13 @@ export function OtsGruposAccordion({
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
   }, [reabrirOtId, grupos, navigate, location.pathname, location.search]);
 
+  const alternar = (ventaId: string) =>
+    setAbiertas((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(ventaId)) next.add(ventaId);
+      return next;
+    });
+
   if (loading) {
     return <p className="py-16 text-center text-sm text-muted-foreground">Cargando…</p>;
   }
@@ -79,143 +126,119 @@ export function OtsGruposAccordion({
 
   return (
     <>
-      <div className="space-y-3">
-        {grupos.map((g) => {
-          const open = abiertas.has(g.ventaId);
-          const cant = `${g.ots.length} ${g.ots.length === 1 ? "OT" : "OTs"}`;
-          // Etapas con su cantidad de OTs (p. ej. "Producción 3 · Logística 1").
-          const etapas = [
-            ...g.ots
-              .reduce((map, item) => {
-                const estado = item.orden.estado as JobStatus;
-                const chip = chipEtapa(item.orden.etapa, estado);
-                const prev = map.get(chip.key);
-                map.set(chip.key, {
-                  key: chip.key,
-                  label: etiquetaEtapaOt(String(item.orden.etapa), estado),
-                  className: chip.className,
-                  n: (prev?.n ?? 0) + 1,
-                });
-                return map;
-              }, new Map<string, { key: string; label: string; className: string; n: number }>())
-              .values(),
-          ];
-          const real = (s: string | null | undefined) => {
-            const t = (s ?? "").trim();
-            return t && t !== "—" && t !== "-" ? t : "";
-          };
-          const direccion = g.ots.map((o) => real(o.direccionObra)).find(Boolean) ?? "";
-          const telefono = g.ots.map((o) => real(o.telefono)).find(Boolean) ?? "";
-          const vendedor = g.ots.map((o) => real(o.vendedorLabel)).find(Boolean) ?? "";
-          const m2Obra = g.ots.reduce((s, o) => s + (o.m2Obra > 0 ? o.m2Obra : o.m2Venta), 0);
-          const hayAlerta = g.ots.some(
-            (o) =>
-              o.orden.estado !== "done" &&
-              (o.orden.bloqueada || (o.orden.bacha_requerida && !o.orden.bacha_id)),
-          );
-          const todoEntregado = g.ots.length > 0 && g.ots.every((o) => o.orden.estado === "done");
-          return (
-            <Collapsible
-              key={g.ventaId}
-              open={open}
-              onOpenChange={(next) => {
-                setAbiertas((prev) => {
-                  const s = new Set(prev);
-                  if (next) s.add(g.ventaId);
-                  else s.delete(g.ventaId);
-                  return s;
-                });
-              }}
-            >
-              <div
-                className={cn(
-                  "overflow-hidden rounded-xl border border-border border-l-4 bg-card shadow-sm",
-                  hayAlerta ? "border-l-rose-400" : todoEntregado ? "border-l-emerald-500" : "border-l-amber-500",
-                )}
-              >
-                <CollapsibleTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex w-full flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-border/70 px-4 py-3 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Presupuesto</TableHead>
+              <TableHead>Cliente</TableHead>
+              <TableHead>Teléfono</TableHead>
+              <TableHead>Etapa</TableHead>
+              <TableHead className="text-right">OT</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {grupos.map((g) => {
+              const open = abiertas.has(g.ventaId);
+              const direccion = g.ots.map((o) => datoReal(o.direccionObra)).find(Boolean) ?? "";
+              const telefono = g.ots.map((o) => datoReal(o.telefono)).find(Boolean) ?? "";
+              const avisos = avisosDeVenta(g.ots);
+              return (
+                <Fragment key={g.ventaId}>
+                  <TableRow
+                    className={cn(
+                      "cursor-pointer",
+                      open &&
+                        "border-b-0 bg-accent/10 shadow-[inset_0_1px_0_0_var(--accent)] hover:bg-accent/10",
+                    )}
+                    onClick={() => alternar(g.ventaId)}
                   >
-                    <ChevronDown
-                      className={cn(
-                        "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
-                        !open && "-rotate-90",
-                      )}
-                    />
-                    <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">
-                      {g.presupuestoNumero}
-                    </span>
-                    <span className="min-w-0 max-w-[16rem] truncate text-sm font-semibold text-foreground">
-                      {g.cliente}
-                    </span>
-                    {direccion ? (
-                      <span className="flex min-w-0 max-w-[18rem] items-center gap-1 text-xs text-muted-foreground">
-                        <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                        <span className="truncate">{direccion}</span>
-                      </span>
-                    ) : null}
-                    {telefono ? (
-                      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                        <Phone className="h-3.5 w-3.5" aria-hidden />
-                        {telefono}
-                      </span>
-                    ) : null}
-                    {vendedor ? (
-                      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                        <User className="h-3.5 w-3.5" aria-hidden />
-                        {vendedor}
-                      </span>
-                    ) : null}
-                    <span className="ml-auto flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-foreground">
-                        {cant}
-                      </span>
-                      {etapas.map((etapa) => (
-                        <span
-                          key={etapa.key}
+                    <TableCell className={cn("tabular-nums", open ? "font-bold" : "font-medium")}>
+                      {/* El clic sube a la fila; el botón está para el teclado y los lectores de pantalla. */}
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      >
+                        <ChevronRight
                           className={cn(
-                            "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold",
-                            etapa.className,
+                            "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+                            open && "rotate-90",
                           )}
-                        >
-                          {etapa.label}
-                          {g.ots.length > 1 ? <span className="ml-1 tabular-nums">{etapa.n}</span> : null}
-                        </span>
-                      ))}
-                      {m2Obra > 0 ? (
-                        <span className="pl-1 text-xs tabular-nums text-muted-foreground">
-                          <span className="font-semibold text-foreground">
-                            {m2Obra.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                          </span>{" "}
-                          m²
-                        </span>
+                          aria-hidden
+                        />
+                        {g.presupuestoNumero}
+                      </button>
+                    </TableCell>
+                    <TableCell className="max-w-[14rem]">
+                      <p className={cn("truncate", open && "font-semibold")}>{g.cliente}</p>
+                      {direccion ? (
+                        <p className="truncate text-xs text-muted-foreground" title={direccion}>
+                          {direccion}
+                        </p>
                       ) : null}
-                    </span>
-                  </button>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <div className="overflow-x-auto">
-                    <div className="min-w-[60rem]">
-                      <OtTablaCabecera />
-                      {g.ots.map((item, i) =>
-                        renderRow(item, {
-                          numero: i + 1,
-                          onVer: () => {
-                            const idx = allOts.findIndex((o) => o.orden.id === item.orden.id);
-                            setNavIndex(idx >= 0 ? idx : 0);
-                            setDetalleOpen(true);
-                          },
-                        }),
-                      )}
-                    </div>
-                  </div>
-                </CollapsibleContent>
-              </div>
-            </Collapsible>
-          );
-        })}
+                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">{telefono || "—"}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-0.5">
+                        {etapasDeVenta(g.ots).map((e) => (
+                          <EtapaOt
+                            key={e.key}
+                            etapa={e.etapa}
+                            estado={e.estado}
+                            cantidad={g.ots.length > 1 ? e.n : undefined}
+                          />
+                        ))}
+                        {avisos.length > 0 ? (
+                          <span className="pl-4 text-xs font-medium text-destructive">
+                            {avisos.join(" · ")}
+                          </span>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{g.ots.length}</TableCell>
+                  </TableRow>
+                  {open ? (
+                    <TableRow className="border-accent bg-accent/10 hover:bg-accent/10">
+                      <TableCell colSpan={5} className="whitespace-normal" style={{ padding: 0 }}>
+                        {/* contain: el detalle es más ancho que la lista y no tiene que estirarla. */}
+                        <div className="overflow-x-auto [contain:inline-size]">
+                          <div className={conAcciones ? "min-w-[61rem]" : "min-w-[50rem]"}>
+                            <div className="relative">
+                              <OtTablaCabecera conAcciones={conAcciones} />
+                              <span className="pointer-events-none absolute inset-y-0 left-[27px] border-l-2 border-accent" aria-hidden />
+                            </div>
+                            {g.ots.map((item, i) => (
+                              <div key={item.orden.id} className="relative">
+                                {renderRow(item, {
+                                  numero: i + 1,
+                                  onVer: () => {
+                                    const idx = allOts.findIndex((o) => o.orden.id === item.orden.id);
+                                    setNavIndex(idx >= 0 ? idx : 0);
+                                    setDetalleOpen(true);
+                                  },
+                                })}
+                                {/* Rama que une cada OT con su venta. */}
+                                <span
+                                  className="pointer-events-none absolute left-[27px] top-0 h-1/2 w-3.5 rounded-bl-lg border-b-2 border-l-2 border-accent"
+                                  aria-hidden
+                                />
+                                {i < g.ots.length - 1 ? (
+                                  <span className="pointer-events-none absolute inset-y-0 left-[27px] border-l-2 border-accent" aria-hidden />
+                                ) : null}
+                              </div>
+                            ))}
+                            <div className="h-2" />
+                          </div>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
       </div>
       <OtDetalleDialog
         item={allOts[navIndex] ?? null}

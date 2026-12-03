@@ -160,7 +160,7 @@ export function PedazosBloqueadosTab() {
           No hay pedazos bloqueados.
         </p>
       ) : (
-        <div className="rounded-lg border border-border">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>
@@ -180,14 +180,14 @@ export function PedazosBloqueadosTab() {
                   <TableRow key={r.id}>
                     <TableCell className="overflow-hidden whitespace-normal">
                       <p className="text-sm font-medium text-foreground">{r.material_label}</p>
-                      <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground" title={r.bulto}>
+                      <p className="mt-0.5 truncate text-xs tabular-nums text-muted-foreground" title={r.bulto}>
                         {r.bulto}
                       </p>
                     </TableCell>
-                    <TableCell className="tabular-nums text-xs">
+                    <TableCell className="tabular-nums">
                       {formatCm(Number(r.largo_cm), Number(r.ancho_cm))}
                     </TableCell>
-                    <TableCell className="whitespace-normal text-sm">
+                    <TableCell className="whitespace-normal">
                       {cliente ? <p>{cliente}</p> : null}
                       {trabajo ? (
                         <p className={cliente ? "text-xs text-muted-foreground" : undefined}>{trabajo}</p>

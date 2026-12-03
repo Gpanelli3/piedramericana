@@ -161,7 +161,7 @@ export function SueldosCatalogo() {
           Configurá Supabase para liquidar sueldos.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-white">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
           <Table>
             <TableHeader>
               <TableRow>

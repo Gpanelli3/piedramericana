@@ -1,5 +1,6 @@
 "use client";
 
+import { formatFechaCorta } from "@/components/produccion/ot-ui";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -198,25 +199,25 @@ export function HistorialRemitosTab({ reloadToken = 0 }: HistorialProps) {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/50 hover:bg-muted/50">
-                  <TableHead className="pl-4 text-xs font-semibold">Fecha</TableHead>
-                  <TableHead className="text-xs font-semibold">N° remito</TableHead>
-                  <TableHead className="text-xs font-semibold">Proveedor</TableHead>
-                  <TableHead className="text-xs font-semibold">Origen</TableHead>
-                  <TableHead className="text-right text-xs font-semibold">Placas</TableHead>
-                  <TableHead className="pr-4 text-right text-xs font-semibold">m²</TableHead>
+                <TableRow>
+                  <TableHead>Fecha</TableHead>
+                  <TableHead>N° remito</TableHead>
+                  <TableHead>Proveedor</TableHead>
+                  <TableHead>Origen</TableHead>
+                  <TableHead className="text-right">Placas</TableHead>
+                  <TableHead className="text-right">m²</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                       Cargando…
                     </TableCell>
                   </TableRow>
                 ) : filtradas.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                       No hay remitos para mostrar.
                     </TableCell>
                   </TableRow>
@@ -227,18 +228,18 @@ export function HistorialRemitosTab({ reloadToken = 0 }: HistorialProps) {
                       className={cn("cursor-pointer hover:bg-muted/40")}
                       onClick={() => void abrirDetalle(r.id)}
                     >
-                      <TableCell className="pl-4 text-sm tabular-nums text-muted-foreground">
-                        {r.issue_date}
+                      <TableCell className="tabular-nums text-muted-foreground">
+                        {formatFechaCorta(r.issue_date)}
                       </TableCell>
-                      <TableCell className="font-mono text-sm font-medium">
+                      <TableCell className="tabular-nums font-medium">
                         {r.branch_code}-{r.serial_code}
                       </TableCell>
-                      <TableCell className="text-sm">{r.supplier_name ?? "—"}</TableCell>
-                      <TableCell className="text-sm capitalize text-muted-foreground">
+                      <TableCell>{r.supplier_name ?? "—"}</TableCell>
+                      <TableCell className="capitalize text-muted-foreground">
                         {etiquetaOrigen(r.origen_placa)}
                       </TableCell>
-                      <TableCell className="text-right text-sm tabular-nums">{r.total_slabs}</TableCell>
-                      <TableCell className="pr-4 text-right text-sm font-semibold tabular-nums">
+                      <TableCell className="text-right tabular-nums">{r.total_slabs}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
                         {formatM2Stock(r.total_m2)}
                       </TableCell>
                     </TableRow>
@@ -256,7 +257,7 @@ export function HistorialRemitosTab({ reloadToken = 0 }: HistorialProps) {
             <SheetTitle>Detalle remito</SheetTitle>
             <SheetDescription>
               {detalle
-                ? `${detalle.branch_code}-${detalle.serial_code} · ${detalle.issue_date}`
+                ? `${detalle.branch_code}-${detalle.serial_code} · ${formatFechaCorta(detalle.issue_date)}`
                 : ""}
             </SheetDescription>
           </SheetHeader>

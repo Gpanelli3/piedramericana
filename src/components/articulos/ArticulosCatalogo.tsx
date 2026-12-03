@@ -336,7 +336,7 @@ export function ArticulosCatalogo() {
           Cargando trabajos…
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
           <Table>
             <TableHeader>
               <TableRow>
@@ -351,10 +351,10 @@ export function ArticulosCatalogo() {
             <TableBody>
               {articulos.map((art) => (
                 <TableRow key={art.id}>
-                  <TableCell className="font-mono text-xs">{art.codigo}</TableCell>
+                  <TableCell className="tabular-nums">{art.codigo}</TableCell>
                   <TableCell>{art.descripcion}</TableCell>
                   <TableCell>{labelUnidad(art.unidad)}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell className="text-muted-foreground">
                     {labelTipoCalculo(art)}
                     {art.calcula_material &&
                     art.medida_estandar_m2 != null &&
@@ -362,7 +362,7 @@ export function ArticulosCatalogo() {
                       ? ` (${art.medida_estandar_m2} m²)`
                       : ""}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums text-sm">
+                  <TableCell className="text-right tabular-nums">
                     {esArticuloCobraMaterial(art.codigo)
                       ? "Lista material"
                       : formatPrecioTrabajo(art.precio, art.moneda === "ars" ? "ars" : "usd")}

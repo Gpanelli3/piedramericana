@@ -150,7 +150,7 @@ export function ProveedoresCatalogo() {
           Configurá Supabase para ver y editar el maestro de proveedores.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-white" data-guia="lista">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]" data-guia="lista">
           <Table>
             <TableHeader>
               <TableRow>

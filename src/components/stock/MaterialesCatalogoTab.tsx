@@ -114,14 +114,14 @@ export function MaterialesCatalogoTab({
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/50 hover:bg-muted/50">
-                    <TableHead className="min-w-[220px] pl-4 text-xs font-semibold">
+                  <TableRow>
+                    <TableHead className="min-w-[220px]">
                       Nombre
                     </TableHead>
-                    <TableHead className="text-xs font-semibold">Unidad</TableHead>
-                    <TableHead className="text-xs font-semibold">Tipo</TableHead>
-                    <TableHead className="text-right text-xs font-semibold">Stock</TableHead>
-                    <TableHead className="pr-4 text-right text-xs font-semibold">
+                    <TableHead>Unidad</TableHead>
+                    <TableHead>Tipo</TableHead>
+                    <TableHead className="text-right">Stock</TableHead>
+                    <TableHead className="text-right">
                       kg/m²
                     </TableHead>
                   </TableRow>
@@ -131,7 +131,7 @@ export function MaterialesCatalogoTab({
                     <TableRow>
                       <TableCell
                         colSpan={5}
-                        className="py-10 text-center text-sm text-muted-foreground"
+                        className="py-10 text-center text-muted-foreground"
                       >
                         {materiales.length === 0
                           ? "Todavía no hay materiales. Creá el primero con «Nuevo material»."
@@ -140,11 +140,11 @@ export function MaterialesCatalogoTab({
                     </TableRow>
                   ) : (
                     filtrados.map((m) => (
-                      <TableRow key={m.id} className="hover:bg-muted/40">
-                        <TableCell className="pl-4 text-sm font-medium">
+                      <TableRow key={m.id} >
+                        <TableCell className="font-medium">
                           {m.name}
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
+                        <TableCell className="text-muted-foreground">
                           {m.unit}
                         </TableCell>
                         <TableCell>
@@ -152,13 +152,13 @@ export function MaterialesCatalogoTab({
                             {kindLabel(m.material_kind)}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-right text-sm tabular-nums text-foreground">
+                        <TableCell className="text-right tabular-nums text-foreground">
                           {(m.stock_qty ?? 0).toLocaleString("es-AR", {
                             maximumFractionDigits: 2,
                           })}{" "}
                           <span className="text-muted-foreground">{m.unit}</span>
                         </TableCell>
-                        <TableCell className="pr-4 text-right text-sm tabular-nums text-muted-foreground">
+                        <TableCell className="text-right tabular-nums text-muted-foreground">
                           {m.peso_por_m2_kg != null
                             ? m.peso_por_m2_kg.toLocaleString("es-AR")
                             : "—"}

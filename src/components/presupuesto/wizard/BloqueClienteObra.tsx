@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { Check, Plus, X } from "lucide-react";
+import { CalendarDays, Check, Plus, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ClientePresupuesto } from "@/lib/clients-api";
 import { ORIGEN_VENTA_OPCIONES } from "@/data/origen-venta";
@@ -95,7 +95,7 @@ function FilaAgenda({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-8 gap-1 px-2 text-xs text-muted-foreground"
+          className="ml-auto h-8 gap-1 px-2 text-xs text-muted-foreground"
           onClick={() => setAbierta(true)}
         >
           <Plus className="h-3.5 w-3.5" />
@@ -487,7 +487,11 @@ export function CamposServicios({
         </div>
       ) : null}
 
-      <div className="space-y-1 border-t border-border pt-3">
+      <div className="space-y-1 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <CalendarDays className="h-4 w-4 text-accent" aria-hidden />
+          Fechas
+        </p>
         {mMedicionGlobal && !mecExcluidoTodasOts ? (
           <FilaAgenda
             titulo="Medición"

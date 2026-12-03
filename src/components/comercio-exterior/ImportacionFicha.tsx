@@ -429,7 +429,7 @@ export function ImportacionFicha({ importacion, onBack, onUpdated, onDeleted }: 
           ) : gastos.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">Sin costos cargados.</p>
           ) : (
-            <div className="overflow-hidden rounded-lg border border-border bg-white">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -504,7 +504,7 @@ export function ImportacionFicha({ importacion, onBack, onUpdated, onDeleted }: 
           ) : (
             <div className="space-y-3">
               {gruposDocumentos.map((grupo) => (
-                <div key={grupo.label} className="overflow-hidden rounded-lg border border-border bg-white">
+                <div key={grupo.label} className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
                   <div className="flex items-center justify-between border-b border-border bg-muted/40 px-3 py-2">
                     <p className="text-sm font-medium">{grupo.label}</p>
                     <span className="text-xs text-muted-foreground">{grupo.docs.length}</span>
@@ -561,7 +561,7 @@ export function ImportacionFicha({ importacion, onBack, onUpdated, onDeleted }: 
               Todavía no hay remitos ligados a esta importación.
             </p>
           ) : (
-            <div className="overflow-hidden rounded-lg border border-border bg-white">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
               <Table>
                 <TableHeader>
                   <TableRow>

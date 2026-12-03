@@ -104,7 +104,7 @@ export function PrestadoresCatalogo() {
               Registrar pago
             </Button>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-border bg-white">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -117,13 +117,13 @@ export function PrestadoresCatalogo() {
               <TableBody>
                 {cargando ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
                       Cargando…
                     </TableCell>
                   </TableRow>
                 ) : pagos.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
                       Todavía no hay pagos.
                     </TableCell>
                   </TableRow>
@@ -169,7 +169,7 @@ export function PrestadoresCatalogo() {
               Alta
             </Button>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-border bg-white">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -182,7 +182,7 @@ export function PrestadoresCatalogo() {
               <TableBody>
                 {prestadores.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
                       Cargá al contador, a quien lleva las redes, etc.
                     </TableCell>
                   </TableRow>
@@ -191,7 +191,7 @@ export function PrestadoresCatalogo() {
                     <TableRow key={p.id} className={p.activo ? "" : "opacity-60"}>
                       <TableCell className="font-medium">{p.nombre}</TableCell>
                       <TableCell>{etiquetaRubroPrestador(p.rubro)}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
+                      <TableCell className="text-muted-foreground">
                         {p.telefono || p.email || "—"}
                       </TableCell>
                       <TableCell className="text-right">

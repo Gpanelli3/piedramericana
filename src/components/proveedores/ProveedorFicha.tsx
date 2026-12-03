@@ -192,7 +192,7 @@ export function ProveedorFicha({
           ) : !act?.remitos.length ? (
             <p className="py-8 text-center text-sm text-muted-foreground">Sin remitos registrados.</p>
           ) : (
-            <div className="overflow-hidden rounded-lg border border-border bg-white">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -227,7 +227,7 @@ export function ProveedorFicha({
           ) : !act?.lotes.length ? (
             <p className="py-8 text-center text-sm text-muted-foreground">Sin ingresos de cantera.</p>
           ) : (
-            <div className="overflow-hidden rounded-lg border border-border bg-white">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -264,7 +264,7 @@ export function ProveedorFicha({
           ) : !act?.movimientos.length ? (
             <p className="py-8 text-center text-sm text-muted-foreground">Sin pagos registrados a este proveedor.</p>
           ) : (
-            <div className="overflow-hidden rounded-lg border border-border bg-white">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
               <Table>
                 <TableHeader>
                   <TableRow>

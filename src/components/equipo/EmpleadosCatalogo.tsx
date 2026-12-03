@@ -158,14 +158,14 @@ export function EmpleadosCatalogo() {
           Configurá Supabase para ver y editar el maestro de empleados.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-border bg-white" data-guia="equipo-tabla">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]" data-guia="equipo-tabla">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Nombre</TableHead>
                 <TableHead>Puesto</TableHead>
                 <TableHead className="hidden md:table-cell">Ingreso</TableHead>
-                <TableHead className="hidden md:table-cell">Sueldo base</TableHead>
+                <TableHead className="hidden text-right md:table-cell">Sueldo base</TableHead>
                 <TableHead>Estado</TableHead>
               </TableRow>
             </TableHeader>
@@ -196,7 +196,7 @@ export function EmpleadosCatalogo() {
                     <TableCell className="hidden md:table-cell">
                       {formatFecha(e.fecha_ingreso)}
                     </TableCell>
-                    <TableCell className="hidden md:table-cell tabular-nums">
+                    <TableCell className="hidden text-right tabular-nums md:table-cell">
                       {formatSueldo(e.sueldo_base)}
                     </TableCell>
                     <TableCell>

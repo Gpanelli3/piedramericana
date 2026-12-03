@@ -98,65 +98,67 @@ export function GastosFijosPanel({ onRegistrado }: { onRegistrado?: () => void }
           Plantilla
         </Button>
       </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Rubro</TableHead>
-            <TableHead>Detalle</TableHead>
-            <TableHead className="text-right">Monto</TableHead>
-            <TableHead />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {cargando ? (
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
+        <Table>
+          <TableHeader>
             <TableRow>
-              <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
-                Cargando…
-              </TableCell>
+              <TableHead>Rubro</TableHead>
+              <TableHead>Detalle</TableHead>
+              <TableHead className="text-right">Monto</TableHead>
+              <TableHead />
             </TableRow>
-          ) : filas.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={4} className="py-8 text-center text-sm text-muted-foreground">
-                Cargá alquiler, luz, gas o impuestos como plantilla.
-              </TableCell>
-            </TableRow>
-          ) : (
-            filas.map((g) => (
-              <TableRow key={g.id} className={g.activo ? "" : "opacity-50"}>
-                <TableCell className="font-medium">{etiquetaGastoFijo(g.concepto)}</TableCell>
-                <TableCell>{g.descripcion}</TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {g.moneda === "usd" ? `USD ${g.monto}` : formatPesos(g.monto)}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setEditando(g);
-                      setAbierto(true);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="ml-1"
-                    disabled={!g.activo || busyId === g.id}
-                    onClick={() => void registrar(g)}
-                  >
-                    <Play className="mr-1 h-3.5 w-3.5" />
-                    Este mes
-                  </Button>
+          </TableHeader>
+          <TableBody>
+            {cargando ? (
+              <TableRow>
+                <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+                  Cargando…
                 </TableCell>
               </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
+            ) : filas.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+                  Cargá alquiler, luz, gas o impuestos como plantilla.
+                </TableCell>
+              </TableRow>
+            ) : (
+              filas.map((g) => (
+                <TableRow key={g.id} className={g.activo ? "" : "opacity-50"}>
+                  <TableCell className="font-medium">{etiquetaGastoFijo(g.concepto)}</TableCell>
+                  <TableCell>{g.descripcion}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {g.moneda === "usd" ? `USD ${g.monto}` : formatPesos(g.monto)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setEditando(g);
+                        setAbierto(true);
+                      }}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="ml-1"
+                      disabled={!g.activo || busyId === g.id}
+                      onClick={() => void registrar(g)}
+                    >
+                      <Play className="mr-1 h-3.5 w-3.5" />
+                      Este mes
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
       <GastoFijoFormDialog
         open={abierto}
         onOpenChange={setAbierto}

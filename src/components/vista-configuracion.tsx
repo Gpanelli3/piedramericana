@@ -131,7 +131,7 @@ function UsuariosPanel({ miId }: { miId: string }) {
           Nuevo usuario
         </Button>
       </div>
-      <div className="overflow-hidden rounded-lg border border-border bg-white" data-guia="lista">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]" data-guia="lista">
         <Table>
           <TableHeader>
             <TableRow>
@@ -190,7 +190,7 @@ function UsuariosPanel({ miId }: { miId: string }) {
                       ) : null}
                     </div>
                   </TableCell>
-                  <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
+                  <TableCell className="hidden text-muted-foreground md:table-cell">
                     {fmtFechaHora(u.ultimo_ingreso)}
                   </TableCell>
                 </TableRow>

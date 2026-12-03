@@ -20,9 +20,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Banknote,
-  Wallet,
-  TrendingUp,
   ChevronDown,
   Download,
   FileSpreadsheet,
@@ -58,6 +55,31 @@ function formatMonto(n: number, moneda: "ars" | "usd") {
     return `USD ${n.toLocaleString("es-AR", opts)}`;
   }
   return `$ ${n.toLocaleString("es-AR", opts)}`;
+}
+
+function TarjetaResumen({
+  titulo,
+  valores,
+  detalle,
+}: {
+  titulo: string;
+  /** Un solo valor va grande; si hay dos (dólares y pesos), van iguales, uno debajo del otro. */
+  valores: string[];
+  detalle: string;
+}) {
+  return (
+    <Card className="gap-1.5 px-4 py-3">
+      <p className="text-[13px] font-medium text-muted-foreground">{titulo}</p>
+      <div className="flex min-h-14 flex-col justify-center font-semibold tabular-nums tracking-tight text-foreground">
+        {valores.map((v, i) => (
+          <p key={i} className={valores.length > 1 ? "text-xl leading-7" : "text-4xl"}>
+            {v}
+          </p>
+        ))}
+      </div>
+      <p className="min-h-4 text-xs text-muted-foreground">{detalle}</p>
+    </Card>
+  );
 }
 
 function formatoFecha(iso: string): string {
@@ -264,72 +286,31 @@ export function VistaAdministracion() {
 
       <div className="space-y-6 px-5 py-5 sm:px-6 sm:py-6">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Card className="border-border shadow-sm">
-            <CardContent className="flex gap-4 p-4 sm:p-5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                <Wallet className="h-5 w-5 text-foreground/80" aria-hidden />
-              </div>
-              <div className="min-w-0 flex-1 space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">Ventas aprobadas</p>
-                <p className="text-2xl font-semibold tabular-nums tracking-tight text-foreground">
-                  {cargando ? "…" : kpis.totalAprob}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {hayRecorte ? "Según filtros activos" : "Presupuestos en estado aprobado"}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border shadow-sm">
-            <CardContent className="flex gap-4 p-4 sm:p-5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                <Banknote className="h-5 w-5 text-foreground/80" aria-hidden />
-              </div>
-              <div className="min-w-0 flex-1 space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">Ventas totales</p>
-                <p className="text-sm font-semibold tabular-nums leading-snug text-foreground">
-                  {cargando ?
-                    "…"
-                  : <>
-                      <span className="block">{formatMonto(kpis.totalUsd, "usd")}</span>
-                      <span className="block text-muted-foreground">{formatMonto(kpis.totalArs, "ars")}</span>
-                    </>
-                  }
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {hayRecorte ? "Según filtros activos" : "Suma de los totales aprobados"}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border shadow-sm">
-            <CardContent className="flex gap-4 p-4 sm:p-5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                <TrendingUp className="h-5 w-5 text-foreground/80" aria-hidden />
-              </div>
-              <div className="min-w-0 flex-1 space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">Saldo por cobrar</p>
-                <p className="text-sm font-semibold tabular-nums leading-snug text-foreground">
-                  {cargando ?
-                    "…"
-                  : <>
-                      <span className="block">{formatMonto(kpis.saldoUsd, "usd")}</span>
-                      <span className="block text-muted-foreground">{formatMonto(kpis.saldoArs, "ars")}</span>
-                    </>
-                  }
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {!cargando && kpis.conSaldo > 0 ?
-                    `${kpis.conSaldo} con saldo pendiente`
-                  : !cargando ?
-                    "Al día"
-                  : null}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
+          <TarjetaResumen
+            titulo="Ventas aprobadas"
+            valores={[cargando ? "…" : String(kpis.totalAprob)]}
+            detalle={hayRecorte ? "Según filtros activos" : "Presupuestos en estado aprobado"}
+          />
+          <TarjetaResumen
+            titulo="Ventas totales"
+            valores={
+              cargando
+                ? ["…"]
+                : [formatMonto(kpis.totalUsd, "usd"), formatMonto(kpis.totalArs, "ars")]
+            }
+            detalle={hayRecorte ? "Según filtros activos" : "Suma de los totales aprobados"}
+          />
+          <TarjetaResumen
+            titulo="Saldo por cobrar"
+            valores={
+              cargando
+                ? ["…"]
+                : [formatMonto(kpis.saldoUsd, "usd"), formatMonto(kpis.saldoArs, "ars")]
+            }
+            detalle={
+              cargando ? "" : kpis.conSaldo > 0 ? `${kpis.conSaldo} con saldo pendiente` : "Al día"
+            }
+          />
         </div>
 
         <BarraFiltrosLista
@@ -347,48 +328,32 @@ export function VistaAdministracion() {
           idPrefix="ventas"
         />
 
-        <Card className="border-border shadow-sm" data-guia="lista">
+        <Card className="overflow-hidden py-0" data-guia="lista">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/50 hover:bg-muted/50">
-                    <TableHead className="whitespace-nowrap pl-4 text-xs font-medium text-muted-foreground sm:pl-6">
-                      Presupuesto
-                    </TableHead>
-                    <TableHead className="whitespace-nowrap text-xs font-medium text-muted-foreground">
-                      Cliente / Arquitecto
-                    </TableHead>
-                    <TableHead className="whitespace-nowrap text-xs font-medium text-muted-foreground">
-                      Etapa
-                    </TableHead>
-                    <TableHead className="whitespace-nowrap text-xs font-medium text-muted-foreground">
-                      Total
-                    </TableHead>
-                    <TableHead className="whitespace-nowrap text-xs font-medium text-muted-foreground">
-                      Cobrado
-                    </TableHead>
-                    <TableHead className="whitespace-nowrap text-xs font-medium text-muted-foreground">
-                      Saldo
-                    </TableHead>
-                    <TableHead className="whitespace-nowrap text-xs font-medium text-muted-foreground">
-                      Vendedor
-                    </TableHead>
-                    <TableHead className="whitespace-nowrap pr-4 text-xs font-medium text-muted-foreground sm:pr-6">
-                      Fecha
-                    </TableHead>
+                  <TableRow>
+                    <TableHead>Presupuesto</TableHead>
+                    <TableHead>Cliente / Arquitecto</TableHead>
+                    <TableHead>Etapa</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">Cobrado</TableHead>
+                    <TableHead className="text-right">Saldo</TableHead>
+                    <TableHead>Vendedor</TableHead>
+                    <TableHead>Fecha</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {cargando ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
                         Cargando…
                       </TableCell>
                     </TableRow>
                   ) : filtradas.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
                         {hayRecorte ?
                           "Ninguna venta coincide con los filtros."
                         : "No hay presupuestos aprobados."}
@@ -401,37 +366,37 @@ export function VistaAdministracion() {
                       return (
                         <TableRow
                           key={r.id}
-                          className="cursor-pointer transition-colors hover:bg-muted/50"
+                          className="cursor-pointer"
                           onClick={() => abrirCobros(r)}
                         >
-                          <TableCell className="max-w-[140px] py-3 pl-4 sm:pl-6">
-                            <p className="text-sm font-medium text-accent">{r.numero}</p>
+                          <TableCell className="max-w-[140px]">
+                            <p className="text-sm font-medium tabular-nums">{r.numero}</p>
                           </TableCell>
-                          <TableCell className="max-w-[200px] py-3">
+                          <TableCell className="max-w-[200px]">
                             <p className="truncate text-sm text-foreground">{r.cliente || "—"}</p>
                           </TableCell>
-                          <TableCell className="py-3 text-sm text-muted-foreground">
+                          <TableCell className="text-muted-foreground">
                             {etiquetaEtapaOt(r.ot_etapa, r.ot_estado)}
                           </TableCell>
-                          <TableCell className="py-3 tabular-nums text-sm font-medium">
+                          <TableCell className="text-right tabular-nums font-medium">
                             {formatMonto(r.total, r.moneda)}
                           </TableCell>
-                          <TableCell className="py-3 tabular-nums text-sm font-medium">
+                          <TableCell className="text-right tabular-nums font-medium">
                             {formatMonto(pagado, r.moneda)}
                           </TableCell>
-                          <TableCell className="py-3 tabular-nums text-sm font-semibold">
+                          <TableCell className="text-right tabular-nums font-medium">
                             {saldo <= 0.009 ?
                               <span className="font-medium text-green-700 dark:text-green-400">Pagado</span>
                             : (
                               <span className="text-destructive">{formatMonto(saldo, r.moneda)}</span>
                             )}
                           </TableCell>
-                          <TableCell className="max-w-[140px] py-3">
+                          <TableCell className="max-w-[140px]">
                             <p className="truncate text-sm text-muted-foreground">
                               {r.vendedor_nombre?.trim() || "—"}
                             </p>
                           </TableCell>
-                          <TableCell className="py-3 whitespace-nowrap pr-4 text-sm tabular-nums text-muted-foreground sm:pr-6">
+                          <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
                             {formatoFecha(r.created_at)}
                           </TableCell>
                         </TableRow>

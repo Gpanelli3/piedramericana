@@ -92,7 +92,7 @@ export function FinanzasProveedoresCC({ cuentas, onAbrirMovimiento }: Props) {
         </CardContent>
       </Card>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
         <Table>
           <TableHeader>
             <TableRow>
@@ -106,7 +106,7 @@ export function FinanzasProveedoresCC({ cuentas, onAbrirMovimiento }: Props) {
           <TableBody>
             {filas.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
                   {cargando ? "Cargando…" : "No hay proveedores."}
                 </TableCell>
               </TableRow>
@@ -121,7 +121,7 @@ export function FinanzasProveedoresCC({ cuentas, onAbrirMovimiento }: Props) {
                   <TableCell className="text-right tabular-nums">{formatMonto(f.pagado_ars, "ars")}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatMonto(f.pagado_usd, "usd")}</TableCell>
                   <TableCell className="text-right tabular-nums">{f.movimientos}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell className="text-muted-foreground">
                     {f.ultimo_pago ? formatFechaCorta(f.ultimo_pago) : "—"}
                   </TableCell>
                 </TableRow>

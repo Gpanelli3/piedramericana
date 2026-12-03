@@ -360,7 +360,7 @@ export function ClienteFicha({
               Todavía no hay movimientos en la cuenta corriente.
             </p>
           ) : (
-            <div className="overflow-hidden rounded-lg border border-border bg-white">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -424,7 +424,7 @@ export function ClienteFicha({
               Todavía no hay presupuestos de este cliente.
             </p>
           ) : (
-            <div className="overflow-hidden rounded-lg border border-border bg-white">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -441,7 +441,7 @@ export function ClienteFicha({
                       className="cursor-pointer"
                       onClick={() => abrirPresupuesto(p.id)}
                     >
-                      <TableCell className="font-medium text-accent">{p.numero}</TableCell>
+                      <TableCell className="font-medium text-foreground">{p.numero}</TableCell>
                       <TableCell>
                         <Badge variant="outline" className={cn("text-[10px] font-medium", badgeTone(p.status))}>
                           {statusLabel(p.status)}
@@ -467,7 +467,7 @@ export function ClienteFicha({
               No hay ventas (seña) de este cliente.
             </p>
           ) : (
-            <div className="overflow-hidden rounded-lg border border-border bg-white">
+            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -485,7 +485,7 @@ export function ClienteFicha({
                       className="cursor-pointer"
                       onClick={() => abrirVenta(v)}
                     >
-                      <TableCell className="font-medium text-accent">{v.numero}</TableCell>
+                      <TableCell className="font-medium text-foreground">{v.numero}</TableCell>
                       <TableCell>{etiquetaVentaEstado(v.estado)}</TableCell>
                       <TableCell className="text-right tabular-nums">
                         {fmtMonto(v.total, v.moneda)}

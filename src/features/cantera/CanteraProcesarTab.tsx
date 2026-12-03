@@ -1,5 +1,6 @@
 "use client";
 
+import { formatFechaCorta } from "@/components/produccion/ot-ui";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -333,21 +334,21 @@ export function CanteraProcesarTab({
               <TableBody>
                 {!procesamientos.length ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center text-sm text-muted-foreground py-12">
+                    <TableCell colSpan={4} className="text-center text-muted-foreground py-12">
                       Aún no hay procesamientos registrados.
                     </TableCell>
                   </TableRow>
                 ) : (
                   procesamientos.map((p) => (
                     <TableRow key={p.id}>
-                      <TableCell className="text-sm whitespace-nowrap">{p.issue_date}</TableCell>
-                      <TableCell className="text-sm max-w-[10rem] truncate">
+                      <TableCell className="whitespace-nowrap tabular-nums">{formatFechaCorta(p.issue_date)}</TableCell>
+                      <TableCell className="max-w-[10rem] truncate">
                         {p.material_bruto_name ?? p.material_bruto_id.slice(0, 8)}
                       </TableCell>
-                      <TableCell className="text-sm text-right tabular-nums">
+                      <TableCell className="text-right tabular-nums">
                         {p.qty_kg_consumidos.toLocaleString("es-AR", { maximumFractionDigits: 2 })}
                       </TableCell>
-                      <TableCell className="text-sm">
+                      <TableCell>
                         {p.lineas.length === 0
                           ? "—"
                           : p.lineas

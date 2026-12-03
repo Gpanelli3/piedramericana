@@ -186,27 +186,27 @@ export function BachasInventarioTab() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="pl-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              <TableRow>
+                <TableHead>
                   Origen
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <TableHead>
                   Cliente
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <TableHead>
                   Modelo
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <TableHead>
                   Ubicación
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <TableHead>
                   Estado
                 </TableHead>
-                <TableHead className="pr-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <TableHead>
                   Notas
                 </TableHead>
               </TableRow>
@@ -214,34 +214,34 @@ export function BachasInventarioTab() {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                     Cargando…
                   </TableCell>
                 </TableRow>
               ) : visibles.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                     Todavía no hay bachas registradas.
                   </TableCell>
                 </TableRow>
               ) : (
                 visibles.map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="pl-4 text-sm">
+                    <TableCell>
                       {r.origen === "cliente" ? (
                         <span className="font-medium">Del cliente</span>
                       ) : (
                         "Nuestra"
                       )}
                     </TableCell>
-                    <TableCell className="text-sm">
+                    <TableCell>
                       {r.origen === "cliente" ? (
                         <span className="font-medium">{r.cliente_nombre?.trim() || "—"}</span>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    <TableCell className="text-muted-foreground">
                       {r.modelo?.trim() || "—"}
                       {r.medidas?.trim() ? ` · ${r.medidas.trim()}` : ""}
                       {r.origen === "propia" && r.precio_venta != null ? (
@@ -253,10 +253,10 @@ export function BachasInventarioTab() {
                         </span>
                       ) : null}
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    <TableCell className="text-muted-foreground">
                       {r.ubicacion?.trim() || "—"}
                     </TableCell>
-                    <TableCell className="text-sm whitespace-normal">
+                    <TableCell className="whitespace-normal">
                       <div className="flex flex-col">
                         <span>{etiquetaEstadoBacha(r)}</span>
                         {r.ot_id ? (
@@ -269,7 +269,7 @@ export function BachasInventarioTab() {
                         ) : null}
                       </div>
                     </TableCell>
-                    <TableCell className="pr-4 text-sm text-muted-foreground">
+                    <TableCell className="text-muted-foreground">
                       {r.notas?.trim() || "—"}
                       {r.origen === "cliente" ? (
                         <span className="ml-1 text-[11px] text-muted-foreground">No vendible</span>
