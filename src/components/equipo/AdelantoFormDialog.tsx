@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,10 +27,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { listEmpleados, nombreEmpleado, type EmpleadoRow } from "@/lib/empleados-api";
 import {
   createAdelanto,
+  getCuentaDeAdelanto,
   updateAdelanto,
   type AdelantoConEmpleado,
 } from "@/lib/sueldos-api";
-import { hoyIso, parseMonto } from "@/lib/sueldos-calculos";
+import type { CuentaFinancieraRow } from "@/lib/finanzas-api";
+import { CajaSalidaSelect } from "@/components/equipo/CajaSalidaSelect";
+import { formatPeriodo, hoyIso, parseMonto, periodoActual } from "@/lib/sueldos-calculos";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 type Draft = {
@@ -39,7 +42,32 @@ type Draft = {
   monto: string;
   metodo: "efectivo" | "transferencia";
   notas: string;
+  cuenta_id: string;
+  /** "auto" o "AAAA-MM": mes del sueldo del que se descuenta. */
+  periodo: string;
 };
+
+const AUTO = "auto";
+
+function periodoKey(mes: number, anio: number): string {
+  return `${anio}-${String(mes).padStart(2, "0")}`;
+}
+
+/** Mes actual y los 5 siguientes (más el elegido, si es otro). */
+function opcionesPeriodo(elegido: string): { value: string; label: string }[] {
+  const { mes, anio } = periodoActual();
+  const out: { value: string; label: string }[] = [];
+  for (let i = 0; i < 6; i++) {
+    const n = (mes - 1 + i) % 12 + 1;
+    const a = anio + Math.floor((mes - 1 + i) / 12);
+    out.push({ value: periodoKey(n, a), label: formatPeriodo(n, a) });
+  }
+  if (/^\d{4}-\d{2}$/.test(elegido ?? "") && !out.some((o) => o.value === elegido)) {
+    const [a, m] = elegido.split("-").map(Number);
+    out.unshift({ value: elegido, label: formatPeriodo(m, a) });
+  }
+  return out;
+}
 
 function emptyDraft(): Draft {
   return {
@@ -48,6 +76,8 @@ function emptyDraft(): Draft {
     monto: "",
     metodo: "efectivo",
     notas: "",
+    cuenta_id: "",
+    periodo: AUTO,
   };
 }
 
@@ -82,6 +112,14 @@ export function AdelantoFormDialog({
         monto: String(adelanto.monto),
         metodo: adelanto.metodo,
         notas: adelanto.notas ?? "",
+        cuenta_id: "",
+        periodo:
+          adelanto.descontar_mes && adelanto.descontar_anio
+            ? periodoKey(adelanto.descontar_mes, adelanto.descontar_anio)
+            : AUTO,
+      });
+      void getCuentaDeAdelanto(adelanto.id).then((cuentaId) => {
+        if (cuentaId) setDraft((d) => ({ ...d, cuenta_id: cuentaId }));
       });
     } else {
       setDraft({ ...emptyDraft(), empleado_id: empleadoIdInicial ?? "" });
@@ -94,7 +132,14 @@ export function AdelantoFormDialog({
     [empleados, draft.empleado_id],
   );
 
-  const puedeGuardar = Boolean(draft.empleado_id && draft.fecha && draft.monto.trim());
+  const elegirCuenta = useCallback(
+    (c: CuentaFinancieraRow | null) => setDraft((d) => ({ ...d, cuenta_id: c?.id ?? "" })),
+    [],
+  );
+
+  const puedeGuardar = Boolean(
+    draft.empleado_id && draft.fecha && draft.monto.trim() && draft.cuenta_id,
+  );
 
   const guardar = async () => {
     if (!puedeGuardar) return;
@@ -117,6 +162,9 @@ export function AdelantoFormDialog({
         metodo: draft.metodo,
         notas: draft.notas,
         created_by: user?.id ?? null,
+        cuenta_id: draft.cuenta_id,
+        descontar_mes: draft.periodo === AUTO ? null : Number(draft.periodo.split("-")[1]),
+        descontar_anio: draft.periodo === AUTO ? null : Number(draft.periodo.split("-")[0]),
       };
       const result =
         editando && adelanto
@@ -148,7 +196,7 @@ export function AdelantoFormDialog({
               value={draft.empleado_id || undefined}
               onValueChange={(v) => setDraft((d) => ({ ...d, empleado_id: v }))}
             >
-              <SelectTrigger className="h-9 text-sm">
+              <SelectTrigger className="h-9 w-full text-sm">
                 <SelectValue placeholder="Seleccionar…" />
               </SelectTrigger>
               <SelectContent>
@@ -169,6 +217,18 @@ export function AdelantoFormDialog({
               />
             </div>
             <div className="space-y-1">
+              <Label className="text-xs">Monto</Label>
+              <Input
+                className="h-9 text-sm tabular-nums"
+                inputMode="decimal"
+                value={draft.monto}
+                onChange={(e) => setDraft((d) => ({ ...d, monto: e.target.value }))}
+                placeholder="0"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
               <Label className="text-xs">Método</Label>
               <Select
                 value={draft.metodo}
@@ -176,7 +236,7 @@ export function AdelantoFormDialog({
                   setDraft((d) => ({ ...d, metodo: v as Draft["metodo"] }))
                 }
               >
-                <SelectTrigger className="h-9 text-sm">
+                <SelectTrigger className="h-9 w-full text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -185,16 +245,36 @@ export function AdelantoFormDialog({
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Sale de</Label>
+              <CajaSalidaSelect
+                value={draft.cuenta_id}
+                onChange={elegirCuenta}
+                metodo={draft.metodo}
+                className="h-9 w-full text-sm"
+              />
+            </div>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Monto</Label>
-            <Input
-              className="h-9 text-sm"
-              inputMode="decimal"
-              value={draft.monto}
-              onChange={(e) => setDraft((d) => ({ ...d, monto: e.target.value }))}
-              placeholder="0"
-            />
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <Label className="text-xs">Se descuenta del sueldo de (opcional)</Label>
+              <Select
+                value={draft.periodo}
+                onValueChange={(v) => setDraft((d) => ({ ...d, periodo: v }))}
+              >
+                <SelectTrigger className="h-9 w-full text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={AUTO}>Automático</SelectItem>
+                  {opcionesPeriodo(draft.periodo).map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <div className="space-y-1">
             <Label className="text-xs">Notas</Label>

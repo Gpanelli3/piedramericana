@@ -34,7 +34,7 @@ import {
 import { AdelantoFormDialog } from "@/components/equipo/AdelantoFormDialog";
 import { listEmpleados, nombreEmpleado, type EmpleadoRow } from "@/lib/empleados-api";
 import { deleteAdelanto, listAdelantos, type AdelantoConEmpleado } from "@/lib/sueldos-api";
-import { formatFechaIso, formatPesos } from "@/lib/sueldos-calculos";
+import { formatFechaIso, formatPeriodo, formatPesos } from "@/lib/sueldos-calculos";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { queryKeys } from "@/lib/query-client";
 import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
@@ -151,7 +151,7 @@ export function AdelantosCatalogo() {
         <div className="rounded-lg border border-border bg-white px-4 py-3">
           <p className="text-xs text-muted-foreground">Cómo se descuentan</p>
           <p className="mt-1 text-sm text-foreground">
-            Al cerrar la liquidación del mes en Sueldos.
+            Del sueldo del mes (o del que elijas), hasta lo que falta pagar. Lo que sobra, del mes siguiente.
           </p>
         </div>
       </div>
@@ -255,6 +255,11 @@ export function AdelantosCatalogo() {
                         ) : (
                           <Badge variant="warning">Pendiente</Badge>
                         )}
+                        {!bloqueado && a.descontar_mes && a.descontar_anio ? (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            Sueldo de {formatPeriodo(a.descontar_mes, a.descontar_anio)}
+                          </span>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-0.5">
@@ -306,7 +311,7 @@ export function AdelantosCatalogo() {
           <AlertDialogHeader>
             <AlertDialogTitle>¿Eliminar este adelanto?</AlertDialogTitle>
             <AlertDialogDescription>
-              Se borra el registro interno. No se toca el movimiento de caja, si lo cargaste aparte.
+              Se borra el adelanto. También se saca el movimiento de Finanzas, si lo tiene.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

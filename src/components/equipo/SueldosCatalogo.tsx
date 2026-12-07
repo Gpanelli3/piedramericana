@@ -63,6 +63,8 @@ export function SueldosCatalogo() {
       if (esMesActual) {
         const sync = await sincronizarSueldosDelMes({ mes, anio, created_by: user?.id ?? null });
         if (sync.error) toast.error(`No se pudieron armar los sueldos del mes: ${sync.error.message}`);
+        // Sin cambios: ya tenemos la lista, no hace falta pedirla de nuevo.
+        if (sync.liquidaciones) return [...sync.liquidaciones].sort(porNombreEmpleado);
       }
       const data = datosOError(
         await listLiquidaciones({ mes, anio }),

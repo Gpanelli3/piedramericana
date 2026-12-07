@@ -429,6 +429,8 @@ export interface Database {
           notas: string | null;
           created_by: string | null;
           created_at: string;
+          descontar_mes: number | null;
+          descontar_anio: number | null;
         };
         Insert: {
           id?: string;
@@ -440,6 +442,8 @@ export interface Database {
           notas?: string | null;
           created_by?: string | null;
           created_at?: string;
+          descontar_mes?: number | null;
+          descontar_anio?: number | null;
         };
         Update: {
           id?: string;
@@ -451,6 +455,8 @@ export interface Database {
           notas?: string | null;
           created_by?: string | null;
           created_at?: string;
+          descontar_mes?: number | null;
+          descontar_anio?: number | null;
         };
         Relationships: [
           {

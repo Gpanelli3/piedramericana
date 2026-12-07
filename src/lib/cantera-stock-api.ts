@@ -442,10 +442,27 @@ export async function registerCanteraProcesamiento(input: RegisterCanteraProcesa
   }
 }
 
-export async function fetchProcesamientosRecientes(limit = 20): Promise<ProcesamientoListItem[]> {
-  if (!isSupabaseConfigured) return [...demoProcesamientosInternal].slice(0, limit);
+export type FiltrosProcesamientos = {
+  /** Fecha del procesamiento desde (AAAA-MM-DD), inclusive. */
+  desde?: string;
+  /** Fecha del procesamiento hasta (AAAA-MM-DD), inclusive. */
+  hasta?: string;
+  /** Material bruto (piedra) procesado. */
+  materialId?: string;
+};
 
-  const { data, error } = await supabase
+export async function fetchProcesamientosRecientes(
+  limit = 20,
+  filtros: FiltrosProcesamientos = {},
+): Promise<ProcesamientoListItem[]> {
+  const pasaFiltros = (p: ProcesamientoListItem) =>
+    (!filtros.desde || p.issue_date >= filtros.desde) &&
+    (!filtros.hasta || p.issue_date <= filtros.hasta) &&
+    (!filtros.materialId || p.material_bruto_id === filtros.materialId);
+  if (!isSupabaseConfigured) return demoProcesamientosInternal.filter(pasaFiltros).slice(0, limit);
+
+  let query = supabase
+
     .from("procesamientos_cantera")
     .select(
       `
@@ -468,9 +485,13 @@ export async function fetchProcesamientosRecientes(limit = 20): Promise<Procesam
     )
     .order("created_at", { ascending: false })
     .limit(limit);
+  if (filtros.desde) query = query.gte("issue_date", filtros.desde);
+  if (filtros.hasta) query = query.lte("issue_date", filtros.hasta);
+  if (filtros.materialId) query = query.eq("material_bruto_id", filtros.materialId);
+  const { data, error } = await query;
 
   if (error && /procesamientos_cantera|does not exist|schema cache/i.test(error.message)) {
-    return [...demoProcesamientosInternal].slice(0, limit);
+    return demoProcesamientosInternal.filter(pasaFiltros).slice(0, limit);
   }
   if (error) throw error;
 

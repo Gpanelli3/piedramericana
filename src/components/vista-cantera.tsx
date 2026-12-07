@@ -1,18 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Factory, Mountain, Package, Plus, Truck } from "lucide-react";
+import { Factory, History, Mountain, Package, Plus, Truck } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useStock } from "@/contexts/StockContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { fetchMaterialsForStock, type MaterialOption } from "@/lib/stock-api";
+import type { MaterialOption } from "@/lib/stock-api";
+import { listMaterials } from "@/lib/materials-api";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { useCanteraLotes } from "@/features/cantera/useCanteraLotes";
 import { CanteraIngresoDialog } from "@/features/cantera/CanteraIngresoDialog";
 import { CanteraProcesarDialog } from "@/features/cantera/CanteraProcesarDialog";
-import { CanteraLotesYProcesar } from "@/features/cantera/CanteraIngresoTab";
+import { CanteraLotesYProcesar, CanteraProcesamientosSheet } from "@/features/cantera/CanteraIngresoTab";
 
 type KpiProps = {
   label: string;
@@ -57,6 +58,7 @@ export function VistaCantera() {
   const [catalogBump, setCatalogBump] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [procesarOpen, setProcesarOpen] = useState(false);
+  const [procesamientosOpen, setProcesamientosOpen] = useState(false);
 
   const { lotes, loading, register, reload } = useCanteraLotes(true);
 
@@ -66,9 +68,27 @@ export function VistaCantera() {
       return;
     }
     let cancel = false;
-    void fetchMaterialsForStock()
-      .then((m) => {
-        if (!cancel) setMaterialesCatalogo(m);
+    // En el ingreso de cantera solo van los tipos de piedra (no los productos, como adoquines).
+    void listMaterials()
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (!cancel) setMaterialesCatalogo(
+            data
+              .filter((m) => m.uso === "piedra")
+              .map((m): MaterialOption => ({
+                id: m.id,
+                name: m.name,
+                unit: m.unit,
+                material_kind: m.material_kind,
+                peso_por_m2_kg: m.peso_por_m2_kg,
+                bulk_stock_kg: m.bulk_stock_kg ?? 0,
+                stock_qty: m.stock_qty ?? 0,
+                familia: m.familia ?? null,
+                codigo: m.codigo ?? null,
+                costo_usd: m.costo_usd ?? null,
+                espesor_mm: m.espesor_mm ?? null,
+              })),
+          );
       })
       .catch(() => {
         if (!cancel) setMaterialesCatalogo([]);
@@ -79,7 +99,8 @@ export function VistaCantera() {
   }, [chapas.length, catalogBump]);
 
   const materialesOpciones = useMemo(() => {
-    return materialesCatalogo.length > 0
+    // Sin base (modo demo) se arma la lista con los materiales de las placas.
+    return isSupabaseConfigured
       ? materialesCatalogo
       : [
           ...new Map(
@@ -172,11 +193,26 @@ export function VistaCantera() {
           />
         </div>
 
+        <div className="space-y-2">
+        <div className="flex justify-end">
+          <Button type="button" variant="outline" className="h-9 gap-1.5" onClick={() => setProcesamientosOpen(true)}>
+            <History className="h-4 w-4" />
+            Procesamientos
+          </Button>
+        </div>
+
         <CanteraLotesYProcesar
           lotes={lotes}
           loading={loading}
         />
+        </div>
       </div>
+
+      <CanteraProcesamientosSheet
+        open={procesamientosOpen}
+        onOpenChange={setProcesamientosOpen}
+        materiales={materialesOpciones}
+      />
 
       <CanteraIngresoDialog
         open={dialogOpen}

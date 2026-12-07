@@ -90,6 +90,10 @@ export function etiquetaOrigen(referenciaTipo: string | null | undefined): strin
       return "Transferencia";
     case "manual":
       return "Manual";
+    case "sueldo_pago":
+      return "Sueldo";
+    case "adelanto":
+      return "Adelanto";
     default:
       return referenciaTipo?.trim() || "Manual";
   }

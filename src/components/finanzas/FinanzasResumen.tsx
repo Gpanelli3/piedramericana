@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -13,16 +13,13 @@ import {
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-client";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  hayCierreEnFecha,
   listMovimientos,
   listTarjetaPendiente,
   resolverContrapartesMovimientos,
-  registrarCierreCaja,
   resumenCajaDelDia,
   resumenMesPorMetodo,
   resumenPorCobrar,
@@ -93,7 +90,6 @@ export function FinanzasResumen({
   onAbrirMovimiento,
 }: Props) {
   const hoy = new Date().toISOString().slice(0, 10);
-  const queryClient = useQueryClient();
   // Todo el resumen en caché. Los nombres de clientes se resuelven apenas llegan los
   // movimientos, en paralelo con el resto (antes esperaban a que terminara todo).
   const resumenQuery = useQuery({
@@ -104,17 +100,16 @@ export function FinanzasResumen({
         if (m.error) toast.error(m.error.message);
         return { movimientos: m.data, contrapartes: await resolverContrapartesMovimientos(m.data) };
       })();
-      const [movs, r, cob, pag, mes, tar, cie] = await Promise.all([
+      const [movs, r, cob, pag, mes, tar] = await Promise.all([
         movsConNombres,
         resumenCajaDelDia(hoy),
         resumenPorCobrar(),
         resumenPorPagarMes(hoy),
         resumenMesPorMetodo(hoy),
         listTarjetaPendiente(),
-        hayCierreEnFecha(hoy),
       ]);
       // Como antes: si falla una parte se avisa y el resto del resumen se muestra igual.
-      for (const e of [r.error, cob.error, pag.error, mes.error, tar.error, cie.error]) {
+      for (const e of [r.error, cob.error, pag.error, mes.error, tar.error]) {
         if (e) toast.error(e.message);
       }
       return {
@@ -124,7 +119,6 @@ export function FinanzasResumen({
         porPagar: pag.data,
         mesMetodo: mes.data,
         tarjetaPendiente: tar.data.length,
-        cajaCerrada: cie.cerrado,
       };
     },
   });
@@ -136,9 +130,7 @@ export function FinanzasResumen({
   const porPagar = d?.porPagar ?? POR_PAGAR_VACIO;
   const mesMetodo = d?.mesMetodo ?? SIN_MES_METODO;
   const tarjetaPendiente = d?.tarjetaPendiente ?? 0;
-  const cajaCerrada = d?.cajaCerrada ?? false;
   const cargando = resumenQuery.isPending && resumenQuery.fetchStatus !== "idle";
-  const [cerrando, setCerrando] = useState(false);
 
   const totales = useMemo(() => totalesPorMoneda(saldos), [saldos]);
   const cuentasLista = useMemo(
@@ -146,27 +138,6 @@ export function FinanzasResumen({
     [saldos],
   );
 
-  async function onCerrarCaja() {
-    const cajas = cuentas.filter((c) => c.tipo === "caja" && c.activa);
-    if (cajas.length === 0) {
-      toast.error("No hay una caja para cerrar.");
-      return;
-    }
-    setCerrando(true);
-    try {
-      for (const c of cajas) {
-        const res = await registrarCierreCaja({ cuentaId: c.id, fecha: hoy });
-        if (res.error) {
-          toast.error(res.error.message);
-          return;
-        }
-      }
-      toast.success("Caja del día cerrada.");
-      void queryClient.invalidateQueries({ queryKey: queryKeys.finanzasResumen(hoy) });
-    } finally {
-      setCerrando(false);
-    }
-  }
 
   return (
     <div className="space-y-3">
@@ -230,16 +201,6 @@ export function FinanzasResumen({
                     ? "…"
                     : `${(resumenDia.neto ?? 0) < 0 ? "−" : "+"}${formatMonto(Math.abs(resumenDia.neto), "ars")}`}
                 </p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="mt-2 h-6 px-2 text-[11px]"
-                  disabled={cerrando || cajaCerrada}
-                  onClick={() => void onCerrarCaja()}
-                >
-                  {cajaCerrada ? "Cerrada" : "Sin cerrar"}
-                </Button>
               </CardContent>
             </Card>
 

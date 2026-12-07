@@ -101,37 +101,37 @@ export function IncentivoFormDialog({ open, onOpenChange, onSaved }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={dialogFormClassName}>
+      <DialogContent className={dialogFormClassName} showCloseButton aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>Nuevo incentivo</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3">
-          <div className="space-y-1">
-            <Label>Empleado</Label>
-            <Select
-              value={draft.empleado_id}
-              onValueChange={(v) => setDraft((d) => ({ ...d, empleado_id: v }))}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Elegí" />
-              </SelectTrigger>
-              <SelectContent>
-                {empleados.map((e) => (
-                  <SelectItem key={e.id} value={e.id}>
-                    {nombreEmpleado(e)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 py-2">
+          <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <Label>Tipo</Label>
+              <Label className="text-xs">Empleado</Label>
+              <Select
+                value={draft.empleado_id}
+                onValueChange={(v) => setDraft((d) => ({ ...d, empleado_id: v }))}
+              >
+                <SelectTrigger className="h-9 w-full text-sm">
+                  <SelectValue placeholder="Elegí" />
+                </SelectTrigger>
+                <SelectContent>
+                  {empleados.map((e) => (
+                    <SelectItem key={e.id} value={e.id}>
+                      {nombreEmpleado(e)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Tipo</Label>
               <Select
                 value={draft.tipo}
                 onValueChange={(v) => setDraft((d) => ({ ...d, tipo: v as IncentivoTipo }))}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-9 w-full text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -143,27 +143,31 @@ export function IncentivoFormDialog({ open, onOpenChange, onSaved }: Props) {
                 </SelectContent>
               </Select>
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <Label>Fecha</Label>
+              <Label className="text-xs">Fecha</Label>
               <FechaInput value={draft.fecha} onChange={(iso) => setDraft((d) => ({ ...d, fecha: iso }))} />
             </div>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1">
-              <Label>Monto</Label>
+              <Label className="text-xs">Monto</Label>
               <Input
+                className="h-9 text-sm tabular-nums"
                 inputMode="decimal"
+                placeholder="0"
                 value={draft.monto}
                 onChange={(e) => setDraft((d) => ({ ...d, monto: e.target.value }))}
               />
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <Label>Moneda</Label>
+              <Label className="text-xs">Moneda</Label>
               <Select
                 value={draft.moneda}
                 onValueChange={(v) => setDraft((d) => ({ ...d, moneda: v as "ars" | "usd" }))}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-9 w-full text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -173,14 +177,14 @@ export function IncentivoFormDialog({ open, onOpenChange, onSaved }: Props) {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>Pago</Label>
+              <Label className="text-xs">Pago</Label>
               <Select
                 value={draft.metodo}
                 onValueChange={(v) =>
                   setDraft((d) => ({ ...d, metodo: v as Draft["metodo"] }))
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-9 w-full text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -192,22 +196,22 @@ export function IncentivoFormDialog({ open, onOpenChange, onSaved }: Props) {
             </div>
           </div>
           <div className="space-y-1">
-            <Label>Nota</Label>
+            <Label className="text-xs">Nota</Label>
             <Textarea
-              rows={2}
+              className="min-h-[72px] resize-y text-sm"
               value={draft.descripcion}
               onChange={(e) => setDraft((d) => ({ ...d, descripcion: e.target.value }))}
             />
           </div>
         </div>
-        <DialogFooter>
+        <DialogFooter className="gap-2 sm:gap-0">
           <DialogClose asChild>
             <Button type="button" variant="outline">
               Cancelar
             </Button>
           </DialogClose>
           <Button type="button" disabled={guardando} onClick={() => void guardar()}>
-            Guardar
+            {guardando ? "Guardando…" : "Guardar"}
           </Button>
         </DialogFooter>
       </DialogContent>

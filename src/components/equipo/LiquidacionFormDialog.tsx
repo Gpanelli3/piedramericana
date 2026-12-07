@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,10 @@ import {
   DialogTitle,
   dialogFormClassName,
 } from "@/components/ui/dialog";
+import { CajaSalidaSelect } from "@/components/equipo/CajaSalidaSelect";
+import { useAuth } from "@/contexts/AuthContext";
 import { nombreEmpleado } from "@/lib/empleados-api";
+import type { CuentaFinancieraRow } from "@/lib/finanzas-api";
 import {
   quitarPagoLiquidacion,
   registrarPagoLiquidacion,
@@ -52,7 +55,10 @@ export function LiquidacionFormDialog({ open, onOpenChange, liquidacion, onSaved
   const [liq, setLiq] = useState<LiquidacionConDetalle | null>(liquidacion);
   const [pFecha, setPFecha] = useState(hoyIso());
   const [pMonto, setPMonto] = useState("");
+  const [pCuenta, setPCuenta] = useState<CuentaFinancieraRow | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const { user } = useAuth();
+  const elegirCuenta = useCallback((c: CuentaFinancieraRow | null) => setPCuenta(c), []);
 
   const cargar = (row: LiquidacionConDetalle) => {
     setLiq(row);
@@ -90,8 +96,21 @@ export function LiquidacionFormDialog({ open, onOpenChange, liquidacion, onSaved
       toast.error("Escribí el monto del pago");
       return;
     }
+    if (!pCuenta) {
+      toast.error("Elegí de qué caja sale el pago");
+      return;
+    }
     setOcupado(true);
-    const res = await registrarPagoLiquidacion(liq.id, { fecha: pFecha, monto });
+    const res = await registrarPagoLiquidacion(
+      liq.id,
+      { fecha: pFecha, monto },
+      {
+        cuenta_id: pCuenta.id,
+        tipo_cuenta: pCuenta.tipo,
+        descripcion: `Sueldo ${formatPeriodo(liq.periodo_mes, liq.periodo_anio)} · ${nombre}`,
+        created_by: user?.id ?? null,
+      },
+    );
     setOcupado(false);
     if (res.error || !res.data) {
       toast.error(res.error?.message ?? "No se pudo registrar el pago");
@@ -102,7 +121,7 @@ export function LiquidacionFormDialog({ open, onOpenChange, liquidacion, onSaved
   };
 
   const quitarPago = async (pagoId: string, monto: number, fecha: string) => {
-    if (!window.confirm(`¿Quitar el pago de ${formatPesos(monto)} del ${formatFechaIso(fecha)}?`)) return;
+    if (!window.confirm(`¿Quitar el pago de ${formatPesos(monto)} del ${formatFechaIso(fecha)}? También se saca de Finanzas.`)) return;
     setOcupado(true);
     const res = await quitarPagoLiquidacion(liq.id, pagoId);
     setOcupado(false);
@@ -129,11 +148,7 @@ export function LiquidacionFormDialog({ open, onOpenChange, liquidacion, onSaved
               <p className="text-xs text-muted-foreground">
                 {saldo < 0 ? "Se le pagó de más" : saldo === 0 ? "Sueldo saldado" : "Falta pagarle"}
               </p>
-              <p
-                className={`text-2xl font-semibold tabular-nums ${
-                  saldo > 0 ? "text-warning-strong" : "text-success-strong"
-                }`}
-              >
+              <p className="text-2xl font-semibold tabular-nums text-foreground">
                 {formatPesos(Math.abs(saldo))}
               </p>
             </div>
@@ -186,7 +201,7 @@ export function LiquidacionFormDialog({ open, onOpenChange, liquidacion, onSaved
                       <Check className="h-3.5 w-3.5" />
                     </span>
                     <span className="flex-1">{formatFechaIso(p.fecha)}</span>
-                    <span className="font-mono tabular-nums">{formatPesos(Number(p.monto))}</span>
+                    <span className="font-medium tabular-nums">{formatPesos(Number(p.monto))}</span>
                     <Button
                       type="button"
                       variant="ghost"
@@ -207,6 +222,10 @@ export function LiquidacionFormDialog({ open, onOpenChange, liquidacion, onSaved
           {saldo > 0 && (
             <div className="space-y-2 rounded-lg border border-border p-3">
               <Label className="text-xs">Registrar un pago</Label>
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+                <span className="text-xs text-muted-foreground">Sale de</span>
+                <CajaSalidaSelect value={pCuenta?.id ?? ""} onChange={elegirCuenta} />
+              </div>
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
                 <FechaInput value={pFecha} onChange={setPFecha} />
                 <Input
@@ -227,7 +246,7 @@ export function LiquidacionFormDialog({ open, onOpenChange, liquidacion, onSaved
                 </Button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Se guarda al instante. Sugerimos media quincena; podés cambiar el monto.
+                Se guarda al instante y sale en Finanzas. Sugerimos media quincena; podés cambiar el monto.
               </p>
             </div>
           )}

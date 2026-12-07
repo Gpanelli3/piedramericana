@@ -32,6 +32,8 @@ import {
   type EmpleadoRow,
 } from "@/lib/empleados-api";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { aplicarSueldoBaseAlMes } from "@/lib/sueldos-api";
+import { formatPeriodo, periodoActual } from "@/lib/sueldos-calculos";
 
 export type EmpleadoDraft = {
   nombre: string;
@@ -150,6 +152,21 @@ export function EmpleadoFormDialog({
       onSaved(result.data);
       onOpenChange(false);
       toast.success(editando ? "Empleado actualizado" : "Empleado guardado");
+
+      // Sueldo base cambiado: el mes en curso toma el nuevo monto solo si todavía no tiene pagos.
+      const nuevoBase = Number(result.data.sueldo_base ?? 0);
+      if (editando && empleado && Number(empleado.sueldo_base ?? 0) !== nuevoBase) {
+        const { mes, anio } = periodoActual();
+        const periodo = formatPeriodo(mes, anio);
+        const res = await aplicarSueldoBaseAlMes(result.data.id, nuevoBase);
+        if (res.error) {
+          toast.error(`No se pudo actualizar el sueldo de ${periodo}: ${res.error.message}`);
+        } else if (res.resultado === "actualizado") {
+          toast.success(`También se actualizó el sueldo de ${periodo}.`);
+        } else if (res.resultado === "tiene_pagos") {
+          toast.info(`El sueldo de ${periodo} ya tiene pagos: el nuevo sueldo base rige desde el mes que viene.`);
+        }
+      }
     } finally {
       setGuardando(false);
     }

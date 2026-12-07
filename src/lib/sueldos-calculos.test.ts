@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  adelantoVaEnMes,
   calcularTotalesLiquidacion,
   parseMonto,
   saldoLiquidacion,
@@ -38,6 +39,25 @@ describe("pagos y saldo", () => {
     expect(saldoLiquidacion(150000, [{ monto: 80000 }, { monto: 50000 }])).toBe(20000);
     expect(saldoLiquidacion(150000, [])).toBe(150000);
     expect(saldoLiquidacion(150000, [{ monto: 150000 }])).toBe(0);
+  });
+});
+
+describe("adelantoVaEnMes", () => {
+  const sinMes = { descontar_mes: null, descontar_anio: null };
+  const febrero = { descontar_mes: 2, descontar_anio: 2027 };
+
+  it("sin mes elegido se descuenta del sueldo que toque", () => {
+    expect(adelantoVaEnMes(sinMes, 1, 2027)).toBe(true);
+  });
+
+  it("un adelanto de febrero no se descuenta en enero", () => {
+    expect(adelantoVaEnMes(febrero, 1, 2027)).toBe(false);
+    expect(adelantoVaEnMes(febrero, 12, 2026)).toBe(false);
+  });
+
+  it("se descuenta en su mes, o después si su mes ya pasó", () => {
+    expect(adelantoVaEnMes(febrero, 2, 2027)).toBe(true);
+    expect(adelantoVaEnMes(febrero, 3, 2027)).toBe(true);
   });
 });
 

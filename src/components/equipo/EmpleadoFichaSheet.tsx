@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Banknote, ChevronDown, ChevronUp, ExternalLink, Pencil, Plus, Trash2, Upload, Wallet } from "lucide-react";
+import { Banknote, ChevronDown, ChevronRight, ChevronUp, ExternalLink, Pencil, Plus, Trash2, Upload, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
 import { AdelantoFormDialog } from "@/components/equipo/AdelantoFormDialog";
+import { Dato, Seccion, Tarjeta, Vacio } from "@/components/equipo/ficha-ui";
 import { useAuth } from "@/contexts/AuthContext";
 import { puestoLabel, type EmpleadoRow } from "@/lib/empleados-api";
 import { LiquidacionFormDialog } from "@/components/equipo/LiquidacionFormDialog";
@@ -35,7 +36,7 @@ import {
   type LiquidacionConDetalle,
   type LiquidacionConPagos,
 } from "@/lib/sueldos-api";
-import { periodoActual, saldoLiquidacion } from "@/lib/sueldos-calculos";
+import { periodoActual, saldoLiquidacion, sumaPagos } from "@/lib/sueldos-calculos";
 import { etiquetaIncentivoTipo, listIncentivos, type IncentivoConEmpleado } from "@/lib/incentivos-api";
 import {
   createVacacion,
@@ -87,39 +88,6 @@ const MESES = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
   "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 ];
-
-function Seccion({
-  titulo,
-  accion,
-  children,
-}: {
-  titulo: string;
-  accion?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{titulo}</h3>
-        {accion}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Dato({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="text-right font-medium">{value}</span>
-    </div>
-  );
-}
-
-function Vacio({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-muted-foreground">{children}</p>;
-}
 
 type Props = {
   empleado: EmpleadoRow | null;
@@ -231,6 +199,10 @@ export function EmpleadoFichaSheet({ empleado, open, onOpenChange, onEdit }: Pro
   const adelantosPendientes = adelantos.filter((a) => a.liquidacion_id === null);
   const totalPendiente = adelantosPendientes.reduce((s, a) => s + Number(a.monto || 0), 0);
   const diasPreview = vDesde && vHasta ? diasEntre(vDesde, vHasta) : 0;
+  const totalAdeudado = liquidaciones.reduce(
+    (s, l) => s + Math.max(0, saldoLiquidacion(l.total_neto, l.liquidacion_pagos)),
+    0,
+  );
 
   const agregarVacacion = async () => {
     if (!empleadoId) return;
@@ -335,21 +307,25 @@ export function EmpleadoFichaSheet({ empleado, open, onOpenChange, onEdit }: Pro
 
             <div className="flex-1 space-y-6 overflow-y-auto p-5">
               <Seccion titulo="Datos personales">
-                <Dato label="DNI" value={empleado.dni ?? "—"} />
-                <Dato label="CUIL" value={empleado.cuil ?? "—"} />
-                <Dato label="Teléfono" value={empleado.telefono ?? "—"} />
-                <Dato label="Email" value={empleado.email ?? "—"} />
+                <Tarjeta>
+                  <Dato label="DNI" value={empleado.dni ?? "—"} />
+                  <Dato label="CUIL" value={empleado.cuil ?? "—"} />
+                  <Dato label="Teléfono" value={empleado.telefono ?? "—"} />
+                  <Dato label="Email" value={empleado.email ?? "—"} />
+                </Tarjeta>
               </Seccion>
 
               <Separator />
 
               <Seccion titulo="Datos laborales">
-                <Dato label="Puesto" value={puestoLabel(empleado.puesto)} />
-                <Dato label="Fecha de ingreso" value={fmtFecha(empleado.fecha_ingreso)} />
-                <Dato label="Antigüedad" value={antiguedad(empleado.fecha_ingreso)} />
-                <Dato label="Sueldo base" value={fmtMonto(empleado.sueldo_base)} />
-                <Dato label="Estado" value={empleado.activo ? "Activo" : "Inactivo"} />
-                {empleado.notas && <Dato label="Notas" value={empleado.notas} />}
+                <Tarjeta>
+                  <Dato label="Puesto" value={puestoLabel(empleado.puesto)} />
+                  <Dato label="Fecha de ingreso" value={fmtFecha(empleado.fecha_ingreso)} />
+                  <Dato label="Antigüedad" value={antiguedad(empleado.fecha_ingreso)} />
+                  <Dato label="Sueldo base" value={fmtMonto(empleado.sueldo_base)} />
+                  <Dato label="Estado" value={empleado.activo ? "Activo" : "Inactivo"} />
+                  {empleado.notas && <Dato label="Notas" value={empleado.notas} />}
+                </Tarjeta>
               </Seccion>
 
               <Separator />
@@ -375,10 +351,12 @@ export function EmpleadoFichaSheet({ empleado, open, onOpenChange, onEdit }: Pro
                   <Vacio>Sin adelantos registrados.</Vacio>
                 ) : (
                   <>
-                    <Dato
-                      label={`Pendientes de descontar (${adelantosPendientes.length})`}
-                      value={fmtMonto(totalPendiente)}
-                    />
+                    <Tarjeta>
+                      <Dato
+                        label={`Pendientes de descontar (${adelantosPendientes.length})`}
+                        value={fmtMonto(totalPendiente)}
+                      />
+                    </Tarjeta>
                     <Button
                       type="button"
                       variant="ghost"
@@ -398,7 +376,7 @@ export function EmpleadoFichaSheet({ empleado, open, onOpenChange, onEdit }: Pro
                         {adelantos.map((a) => (
                           <li
                             key={a.id}
-                            className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm"
+                            className="flex items-center justify-between rounded-md border border-border bg-card px-3 py-2 text-sm shadow-xs"
                           >
                             <span>
                               {fmtFecha(a.fecha)} · {a.metodo === "efectivo" ? "Efectivo" : "Transferencia"}
@@ -406,7 +384,7 @@ export function EmpleadoFichaSheet({ empleado, open, onOpenChange, onEdit }: Pro
                                 {a.liquidacion_id ? "Descontado" : "Pendiente"}
                               </Badge>
                             </span>
-                            <span className="font-mono tabular-nums">{fmtMonto(a.monto)}</span>
+                            <span className="font-medium tabular-nums">{fmtMonto(a.monto)}</span>
                           </li>
                         ))}
                       </ul>
@@ -438,29 +416,64 @@ export function EmpleadoFichaSheet({ empleado, open, onOpenChange, onEdit }: Pro
                 ) : liquidaciones.length === 0 ? (
                   <Vacio>Sin liquidaciones registradas.</Vacio>
                 ) : (
-                  <ul className="space-y-2">
-                    {liquidaciones.map((l) => (
-                      <li key={l.id}>
-                        <button
-                          type="button"
-                          className="flex w-full items-center justify-between rounded-md border border-border px-3 py-2 text-left text-sm transition-colors hover:bg-muted/50"
-                          onClick={() => void abrirLiquidacion(l.id)}
-                        >
-                          <span className="capitalize">
-                            {MESES[l.periodo_mes - 1]} {l.periodo_anio}
-                            <Badge variant="outline" className="ml-2 text-[10px]">
-                              {saldoLiquidacion(l.total_neto, l.liquidacion_pagos) <= 0
-                                ? "Pagado"
-                                : l.liquidacion_pagos.length > 0
-                                  ? "Pago parcial"
-                                  : "Sin pagar"}
-                            </Badge>
-                          </span>
-                          <span className="font-mono tabular-nums">{fmtMonto(l.total_neto)}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                  <>
+                    {totalAdeudado > 0 && (
+                      <div className="flex items-baseline justify-between rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
+                        <span className="text-muted-foreground">Se le debe en total</span>
+                        <span className="text-base font-semibold tabular-nums text-foreground">
+                          {fmtMonto(totalAdeudado)}
+                        </span>
+                      </div>
+                    )}
+                    <ul className="space-y-2">
+                      {liquidaciones.map((l) => {
+                        const pagado = sumaPagos(l.liquidacion_pagos);
+                        const saldo = saldoLiquidacion(l.total_neto, l.liquidacion_pagos);
+                        const pct =
+                          l.total_neto > 0 ? Math.min(100, Math.max(0, (pagado / l.total_neto) * 100)) : 100;
+                        return (
+                          <li key={l.id}>
+                            <button
+                              type="button"
+                              className="group flex w-full cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-3 py-2.5 text-left text-sm shadow-xs transition-colors hover:border-foreground/25 hover:bg-muted/40"
+                              onClick={() => void abrirLiquidacion(l.id)}
+                            >
+                              <div className="min-w-0 flex-1 space-y-2">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <span className="capitalize font-medium">
+                                    {MESES[l.periodo_mes - 1]} {l.periodo_anio}
+                                  </span>
+                                  <Badge variant="outline" className="ml-2 text-[10px]">
+                                    {saldo <= 0 ? "Pagado" : l.liquidacion_pagos.length > 0 ? "Pago parcial" : "Sin pagar"}
+                                  </Badge>
+                                  <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                                    Sueldo {fmtMonto(l.total_neto)} · Pagado {fmtMonto(pagado)}
+                                  </p>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {saldo < 0 ? "Pagado de más" : "Falta pagar"}
+                                  </p>
+                                  <p className="font-semibold tabular-nums text-foreground">
+                                    {fmtMonto(Math.abs(saldo))}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="h-1 overflow-hidden rounded-full bg-border">
+                                <div
+                                  className="h-full rounded-full bg-success-strong"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                              </div>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
                 )}
               </Seccion>
 
@@ -476,13 +489,13 @@ export function EmpleadoFichaSheet({ empleado, open, onOpenChange, onEdit }: Pro
                     {incentivos.map((i) => (
                       <li
                         key={i.id}
-                        className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm"
+                        className="flex items-center justify-between rounded-md border border-border bg-card px-3 py-2 text-sm shadow-xs"
                       >
                         <span>
                           {fmtFecha(i.fecha)} · {etiquetaIncentivoTipo(i.tipo)}
                           {i.descripcion ? <span className="text-muted-foreground"> — {i.descripcion}</span> : null}
                         </span>
-                        <span className="font-mono tabular-nums">{fmtMonto(i.monto)}</span>
+                        <span className="font-medium tabular-nums">{fmtMonto(i.monto)}</span>
                       </li>
                     ))}
                   </ul>
@@ -492,7 +505,7 @@ export function EmpleadoFichaSheet({ empleado, open, onOpenChange, onEdit }: Pro
               <Separator />
 
               <Seccion titulo={`Vacaciones (${vacaciones.length})`}>
-                <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
+                <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3">
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
                       <span className="text-xs text-muted-foreground">Desde</span>
@@ -534,7 +547,7 @@ export function EmpleadoFichaSheet({ empleado, open, onOpenChange, onEdit }: Pro
                     {vacaciones.map((v) => (
                       <li
                         key={v.id}
-                        className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
+                        className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm shadow-xs"
                       >
                         <span className="min-w-0">
                           {fmtFecha(v.desde)} → {fmtFecha(v.hasta)}{" "}
@@ -560,7 +573,7 @@ export function EmpleadoFichaSheet({ empleado, open, onOpenChange, onEdit }: Pro
               <Separator />
 
               <Seccion titulo={`Documentos del legajo (${documentos.length})`}>
-                <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
+                <div className="space-y-2 rounded-md border border-border bg-muted/40 p-3">
                   <Input
                     type="file"
                     accept="application/pdf,image/jpeg,image/png,image/webp"
@@ -609,7 +622,7 @@ export function EmpleadoFichaSheet({ empleado, open, onOpenChange, onEdit }: Pro
                     {documentos.map((d) => (
                       <li
                         key={d.id}
-                        className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm"
+                        className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm shadow-xs"
                       >
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{d.nombre}</span>

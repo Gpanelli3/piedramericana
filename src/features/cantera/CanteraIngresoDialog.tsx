@@ -177,10 +177,10 @@ export function CanteraIngresoDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-5 pt-2">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Proveedor</Label>
+        <div className="grid gap-4 py-2">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1">
+              <Label className="text-xs">Proveedor</Label>
               <Select
                 value={supplierId || "__none__"}
                 onValueChange={(v) => setSupplierId(v === "__none__" ? "" : v)}
@@ -197,75 +197,90 @@ export function CanteraIngresoDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Fecha</Label>
+            <div className="space-y-1">
+              <Label className="text-xs">Fecha</Label>
               <FechaInput className="h-9 w-full text-sm" value={issueDate} onChange={setIssueDate} />
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Ref. comprobante</Label>
+            <div className="space-y-1">
+              <Label className="text-xs">Ref. comprobante</Label>
               <Input className="h-9 text-sm" placeholder="Remito / nota" value={receiptRef} onChange={(e) => setReceiptRef(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Notas</Label>
-              <Textarea className="min-h-[56px] text-sm" placeholder="Observaciones…" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
           </div>
 
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-foreground">Líneas de material</h3>
-              <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={addLine}>
-                <Plus className="h-3.5 w-3.5" />
-                Agregar
-              </Button>
-            </div>
-            <div className="space-y-2">
-              {lines.map((ln, idx) => (
-                <div
-                  key={ln.key}
-                  className="grid gap-3 rounded-xl bg-muted/40 p-3 sm:grid-cols-[1fr_7rem_7rem_auto] sm:items-end"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <Label className="text-[11px] text-muted-foreground">Material</Label>
+          <div className="space-y-1.5">
+            <h3 className="text-sm font-semibold text-foreground">Líneas de material</h3>
+            {!materiales.length && (
+              <p className="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                No hay tipos de piedra cargados. Cargalos en Stock → Nombres de materiales.
+              </p>
+            )}
+            <div className="rounded-md border border-border bg-card shadow-xs">
+              <div className="hidden grid-cols-[1fr_7rem_6rem_2.25rem] gap-2 border-b border-border px-3 py-1.5 text-[11px] font-medium text-muted-foreground sm:grid">
+                <span>Material</span>
+                <span>Cantidad</span>
+                <span>Unidad</span>
+                <span />
+              </div>
+              <div className="divide-y divide-border">
+                {lines.map((ln, idx) => (
+                  <div
+                    key={ln.key}
+                    className="grid grid-cols-[1fr_7rem_6rem_2.25rem] items-center gap-2 px-3 py-2"
+                  >
                     <Select value={ln.materialId} onValueChange={(v) => patchLine(ln.key, { materialId: v })}>
-                      <SelectTrigger className="h-9 w-full text-sm"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-9 w-full min-w-0 text-sm" aria-label="Material"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {materiales.map((m) => (
                           <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-[11px] text-muted-foreground">Cantidad</Label>
-                    <Input className="h-9 text-sm tabular-nums" inputMode="decimal" placeholder="0" value={ln.qty} onChange={(e) => patchLine(ln.key, { qty: e.target.value })} />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-[11px] text-muted-foreground">Unidad</Label>
+                    <Input
+                      className="h-9 text-right text-sm tabular-nums"
+                      inputMode="decimal"
+                      placeholder="0"
+                      aria-label="Cantidad"
+                      value={ln.qty}
+                      onChange={(e) => patchLine(ln.key, { qty: e.target.value })}
+                    />
                     <Select value={ln.uom} onValueChange={(v) => patchLine(ln.key, { uom: v as CanteraPurchaseUom })}>
-                      <SelectTrigger className="h-9 w-full text-sm"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-9 w-full text-sm" aria-label="Unidad"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="KG">kg</SelectItem>
                         <SelectItem value="T">ton</SelectItem>
                       </SelectContent>
                     </Select>
+                    {lines.length > 1 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9 text-muted-foreground hover:text-destructive"
+                        onClick={() => removeLine(ln.key)}
+                        aria-label={`Quitar línea ${idx + 1}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <span />
+                    )}
                   </div>
-                  <div className="flex justify-end pb-0.5">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive hover:text-destructive"
-                      disabled={lines.length <= 1}
-                      onClick={() => removeLine(ln.key)}
-                      aria-label={`Quitar línea ${idx + 1}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={addLine}
+                className="flex w-full items-center gap-1.5 rounded-b-md border-t border-dashed border-border px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+              >
+                <Plus className="h-4 w-4" />
+                Agregar
+              </button>
             </div>
+          </div>
+
+          <div className="space-y-1">
+            <Label className="text-xs">Notas</Label>
+            <Textarea className="min-h-[56px] text-sm" placeholder="Observaciones…" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0">

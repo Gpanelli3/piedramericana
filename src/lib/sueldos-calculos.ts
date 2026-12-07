@@ -118,6 +118,20 @@ export function hoyIso(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/**
+ * ¿Este adelanto se puede descontar del sueldo de ese mes?
+ * Sin mes elegido: sí (automático). Con mes elegido: desde ese mes en adelante
+ * (si su mes ya pasó sin descontarse, entra en el siguiente sueldo que se arme).
+ */
+export function adelantoVaEnMes(
+  a: { descontar_mes: number | null; descontar_anio: number | null },
+  mes: number,
+  anio: number,
+): boolean {
+  if (!a.descontar_mes || !a.descontar_anio) return true;
+  return a.descontar_anio * 12 + a.descontar_mes <= anio * 12 + mes;
+}
+
 export function periodoActual(): { mes: number; anio: number } {
   const d = new Date();
   return { mes: d.getMonth() + 1, anio: d.getFullYear() };

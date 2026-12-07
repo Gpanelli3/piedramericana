@@ -131,6 +131,14 @@ export function normalizarMetodoLibro(metodo: string): MetodoPago {
   return "transferencia";
 }
 
+/** Método con el que sale la plata según el tipo de caja/cuenta. */
+export function metodoPorTipoCuenta(tipo: CuentaFinancieraRow["tipo"]): MetodoPago {
+  if (tipo === "caja") return "efectivo";
+  if (tipo === "cheque") return "cheque";
+  if (tipo === "tarjeta") return "tarjeta";
+  return "transferencia";
+}
+
 export async function listCuentasActivas(): Promise<{
   data: CuentaFinancieraRow[];
   error: Error | null;
@@ -184,14 +192,22 @@ export async function registrarMovimientoManual(opts: {
   supplier_id?: string | null;
   created_by?: string | null;
   comprobante?: File | null;
+  /** Caja/cuenta elegida a mano. Si falta, se sugiere por método y moneda. */
+  cuenta_id?: string | null;
+  /** De dónde viene el movimiento (p. ej. "sueldo_pago", "adelanto"). Por defecto "manual". */
+  referencia_tipo?: string;
+  referencia_id?: string | null;
 }): Promise<{ id: string | null; error: Error | null }> {
   if (!Number.isFinite(opts.monto) || opts.monto <= 0) {
     return { id: null, error: new Error("Monto inválido.") };
   }
   const metodo = normalizarMetodoLibro(opts.metodo);
-  const cuentas = await listCuentasActivas();
-  if (cuentas.error) return { id: null, error: cuentas.error };
-  const cuentaId = sugerirCuentaPorMetodo(metodo, opts.moneda, cuentas.data);
+  let cuentaId = opts.cuenta_id ?? null;
+  if (!cuentaId) {
+    const cuentas = await listCuentasActivas();
+    if (cuentas.error) return { id: null, error: cuentas.error };
+    cuentaId = sugerirCuentaPorMetodo(metodo, opts.moneda, cuentas.data);
+  }
   if (!cuentaId) {
     return { id: null, error: new Error(`No hay destino para ${metodo} ${opts.moneda.toUpperCase()}.`) };
   }
@@ -207,7 +223,8 @@ export async function registrarMovimientoManual(opts: {
       metodo,
       concepto,
       descripcion: opts.descripcion?.trim() || null,
-      referencia_tipo: "manual",
+      referencia_tipo: opts.referencia_tipo ?? "manual",
+      referencia_id: opts.referencia_id ?? null,
       supplier_id: opts.supplier_id ?? null,
       created_by: opts.created_by ?? null,
     })

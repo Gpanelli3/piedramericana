@@ -2,10 +2,19 @@ import type { Database, LiquidacionConceptoTipo } from "@/types/database";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { listEmpleados, type EmpleadoRow } from "@/lib/empleados-api";
 import {
+  metodoPorTipoCuenta,
+  registrarMovimientoManual,
+  type CuentaFinancieraRow,
+} from "@/lib/finanzas-api";
+import {
+  adelantoVaEnMes,
   calcularTotalesLiquidacion,
   formatFechaIso,
   hoyIso,
   parseMonto,
+  periodoActual,
+  round2,
+  saldoLiquidacion,
 } from "@/lib/sueldos-calculos";
 
 export type AdelantoRow = Database["public"]["Tables"]["adelantos_empleado"]["Row"];
@@ -32,6 +41,11 @@ export type AdelantoInput = {
   metodo: AdelantoRow["metodo"];
   notas?: string;
   created_by?: string | null;
+  /** Caja/cuenta de la que sale la plata (se carga en Finanzas). */
+  cuenta_id: string;
+  /** Mes del sueldo del que se descuenta (opcional; vacío = automático). */
+  descontar_mes?: number | null;
+  descontar_anio?: number | null;
 };
 
 export type ConceptoInput = {
@@ -138,6 +152,20 @@ export async function listAdelantos(opts?: {
   return { data: rows, error: null };
 }
 
+/**
+ * Columnas del mes de descuento. En automático no se mandan (así la carga sigue andando
+ * aunque la base todavía no tenga esas columnas), salvo que haya que borrar un mes que ya tenía.
+ */
+function periodoDescuento(
+  input: Pick<AdelantoInput, "descontar_mes" | "descontar_anio">,
+  teniaMes = false,
+): { descontar_mes?: number | null; descontar_anio?: number | null } {
+  if (input.descontar_mes && input.descontar_anio) {
+    return { descontar_mes: input.descontar_mes, descontar_anio: input.descontar_anio };
+  }
+  return teniaMes ? { descontar_mes: null, descontar_anio: null } : {};
+}
+
 export async function createAdelanto(
   input: AdelantoInput,
 ): Promise<{ data: AdelantoConEmpleado | null; error: Error | null }> {
@@ -164,13 +192,52 @@ export async function createAdelanto(
       metodo: input.metodo,
       notas: blankToNull(input.notas),
       created_by: createdBy,
+      ...periodoDescuento(input),
     })
     .select("*, empleados(nombre, apellido, puesto, activo)")
     .single();
 
   if (error) return { data: null, error: new Error(error.message) };
   const row = data as AdelantoConEmpleado;
+
+  if (!input.cuenta_id) {
+    await supabase.from("adelantos_empleado").delete().eq("id", row.id);
+    return { data: null, error: new Error("Elegí de qué caja sale el adelanto") };
+  }
+  const mov = await registrarMovimientoManual({
+    tipo: "egreso",
+    monto,
+    moneda: "ars",
+    fecha: input.fecha,
+    metodo: input.metodo,
+    concepto: "sueldos",
+    descripcion: descripcionAdelanto(row.empleados),
+    cuenta_id: input.cuenta_id,
+    referencia_tipo: "adelanto",
+    referencia_id: row.id,
+    created_by: createdBy,
+  });
+  if (mov.error) {
+    // Sin movimiento en Finanzas no queda el adelanto: se deshace para no descuadrar la caja.
+    await supabase.from("adelantos_empleado").delete().eq("id", row.id);
+    return { data: null, error: new Error(`No se pudo cargar en Finanzas: ${mov.error.message}`) };
+  }
   return { data: { ...coerceAdelanto(row), empleados: row.empleados }, error: null };
+}
+
+function descripcionAdelanto(emp: AdelantoConEmpleado["empleados"]): string {
+  return emp ? `Adelanto · ${emp.apellido}, ${emp.nombre}` : "Adelanto de sueldo";
+}
+
+/** Caja de la que salió un adelanto (null si se cargó antes de que fuera a Finanzas). */
+export async function getCuentaDeAdelanto(adelantoId: string): Promise<string | null> {
+  const { data } = await supabase
+    .from("movimientos_caja")
+    .select("cuenta_id")
+    .eq("referencia_tipo", "adelanto")
+    .eq("referencia_id", adelantoId)
+    .maybeSingle();
+  return data?.cuenta_id ?? null;
 }
 
 export async function updateAdelanto(
@@ -183,7 +250,7 @@ export async function updateAdelanto(
 
   const { data: actual, error: loadErr } = await supabase
     .from("adelantos_empleado")
-    .select("id, liquidacion_id")
+    .select("*")
     .eq("id", id)
     .maybeSingle();
   if (loadErr) return { data: null, error: new Error(loadErr.message) };
@@ -207,6 +274,7 @@ export async function updateAdelanto(
       fecha: input.fecha,
       metodo: input.metodo,
       notas: blankToNull(input.notas),
+      ...periodoDescuento(input, Boolean((actual as AdelantoRow).descontar_mes)),
     })
     .eq("id", id)
     .select("*, empleados(nombre, apellido, puesto, activo)")
@@ -214,6 +282,23 @@ export async function updateAdelanto(
 
   if (error) return { data: null, error: new Error(error.message) };
   const row = data as AdelantoConEmpleado;
+
+  // Si el adelanto ya estaba en Finanzas, se actualiza su movimiento. Los viejos (cargados
+  // antes de esto) no se agregan solos, para no duplicar lo que se haya cargado a mano.
+  const movUpd: Database["public"]["Tables"]["movimientos_caja"]["Update"] = {
+    monto,
+    fecha: input.fecha,
+    metodo: input.metodo,
+    descripcion: descripcionAdelanto(row.empleados),
+  };
+  if (input.cuenta_id) movUpd.cuenta_id = input.cuenta_id;
+  const { error: movErr } = await supabase
+    .from("movimientos_caja")
+    .update(movUpd)
+    .eq("referencia_tipo", "adelanto")
+    .eq("referencia_id", id);
+  if (movErr) return { data: null, error: new Error(`Se guardó el adelanto, pero no Finanzas: ${movErr.message}`) };
+
   return { data: { ...coerceAdelanto(row), empleados: row.empleados }, error: null };
 }
 
@@ -231,6 +316,8 @@ export async function deleteAdelanto(id: string): Promise<{ error: Error | null 
   if (actual.liquidacion_id) {
     return { error: new Error("Este adelanto ya está en una liquidación; no se puede borrar") };
   }
+  const movErr = await borrarMovimientoDe("adelanto", [id]);
+  if (movErr) return { error: movErr };
   const { error } = await supabase.from("adelantos_empleado").delete().eq("id", id);
   return { error: error ? new Error(error.message) : null };
 }
@@ -356,9 +443,9 @@ async function fetchDetalle(id: string): Promise<{ data: LiquidacionConDetalle |
   return getLiquidacion(id);
 }
 
+/** Crea el sueldo de un mes. Los ya creados no se reescriben: los adelantos se suman con agregarAdelantosALiquidacion. */
 export async function saveLiquidacion(
   input: LiquidacionInput,
-  opts?: { id?: string },
 ): Promise<{ data: LiquidacionConDetalle | null; error: Error | null }> {
   if (!isSupabaseConfigured) {
     return { data: null, error: new Error("Supabase no está configurado") };
@@ -382,34 +469,6 @@ export async function saveLiquidacion(
       return { data: null, error: new Error("Cada pago necesita un monto mayor a 0") };
     }
     pagosOk.push({ fecha: p.fecha, monto });
-  }
-
-  if (opts?.id) {
-    const { error: updErr } = await supabase
-      .from("liquidaciones")
-      .update({
-        empleado_id: input.empleado_id,
-        periodo_mes: input.periodo_mes,
-        periodo_anio: input.periodo_anio,
-        ...totales,
-        notas: blankToNull(input.notas),
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", opts.id);
-    if (updErr) {
-      if (uniqueViolation(updErr)) {
-        return { data: null, error: new Error("Ya hay una liquidación de ese empleado para ese mes") };
-      }
-      return { data: null, error: new Error(updErr.message) };
-    }
-
-    const cErr = await syncConceptos(opts.id, parsed.ok);
-    if (cErr) return { data: null, error: cErr };
-    const aErr = await syncAdelantosVinculados(opts.id, parsed.ok);
-    if (aErr) return { data: null, error: aErr };
-    const pErr = await syncPagos(opts.id, pagosOk);
-    if (pErr) return { data: null, error: pErr };
-    return fetchDetalle(opts.id);
   }
 
   const createdBy = await resolveUsuariosCreatedBy(input.created_by);
@@ -469,10 +528,28 @@ export async function cerrarLiquidacion(
   return fetchDetalle(id);
 }
 
-/** Registra un pago (se guarda en el acto, no depende de "Guardar"). */
+/** Caja/cuenta de la que sale la plata, para cargar el gasto en Finanzas. */
+export type CajaSalida = {
+  cuenta_id: string;
+  tipo_cuenta: CuentaFinancieraRow["tipo"];
+};
+
+/** Saca de Finanzas el movimiento que generó un pago de sueldo o un adelanto. */
+async function borrarMovimientoDe(referenciaTipo: string, referenciaIds: string[]): Promise<Error | null> {
+  if (referenciaIds.length === 0) return null;
+  const { error } = await supabase
+    .from("movimientos_caja")
+    .delete()
+    .eq("referencia_tipo", referenciaTipo)
+    .in("referencia_id", referenciaIds);
+  return error ? new Error(error.message) : null;
+}
+
+/** Registra un pago (se guarda en el acto) y lo carga en Finanzas como gasto de sueldos. */
 export async function registrarPagoLiquidacion(
   liquidacionId: string,
   pago: PagoInput,
+  caja: CajaSalida & { descripcion: string; created_by?: string | null },
 ): Promise<{ data: LiquidacionConDetalle | null; error: Error | null }> {
   if (!isSupabaseConfigured) {
     return { data: null, error: new Error("Supabase no está configurado") };
@@ -482,10 +559,33 @@ export async function registrarPagoLiquidacion(
   if (!Number.isFinite(monto) || monto <= 0) {
     return { data: null, error: new Error("El monto del pago tiene que ser mayor a 0") };
   }
-  const { error } = await supabase
+  if (!caja.cuenta_id) return { data: null, error: new Error("Elegí de qué caja sale el pago") };
+
+  const { data: nuevo, error } = await supabase
     .from("liquidacion_pagos")
-    .insert({ liquidacion_id: liquidacionId, fecha: pago.fecha, monto });
-  if (error) return { data: null, error: new Error(error.message) };
+    .insert({ liquidacion_id: liquidacionId, fecha: pago.fecha, monto })
+    .select("id")
+    .single();
+  if (error || !nuevo) return { data: null, error: new Error(error?.message ?? "No se pudo registrar el pago") };
+
+  const mov = await registrarMovimientoManual({
+    tipo: "egreso",
+    monto,
+    moneda: "ars",
+    fecha: pago.fecha,
+    metodo: metodoPorTipoCuenta(caja.tipo_cuenta),
+    concepto: "sueldos",
+    descripcion: caja.descripcion,
+    cuenta_id: caja.cuenta_id,
+    referencia_tipo: "sueldo_pago",
+    referencia_id: nuevo.id,
+    created_by: await resolveUsuariosCreatedBy(caja.created_by),
+  });
+  if (mov.error) {
+    // Sin movimiento en Finanzas no queda el pago: se deshace para no descuadrar la caja.
+    await supabase.from("liquidacion_pagos").delete().eq("id", nuevo.id);
+    return { data: null, error: new Error(`No se pudo cargar en Finanzas: ${mov.error.message}`) };
+  }
   return fetchDetalle(liquidacionId);
 }
 
@@ -496,6 +596,8 @@ export async function quitarPagoLiquidacion(
   if (!isSupabaseConfigured) {
     return { data: null, error: new Error("Supabase no está configurado") };
   }
+  const movErr = await borrarMovimientoDe("sueldo_pago", [pagoId]);
+  if (movErr) return { data: null, error: movErr };
   const { error } = await supabase
     .from("liquidacion_pagos")
     .delete()
@@ -529,6 +631,14 @@ export async function deleteLiquidacion(id: string): Promise<{ error: Error | nu
     .update({ liquidacion_id: null })
     .eq("liquidacion_id", id);
   if (unlinkErr) return { error: new Error(unlinkErr.message) };
+
+  const { data: pagos, error: pagosLoadErr } = await supabase
+    .from("liquidacion_pagos")
+    .select("id")
+    .eq("liquidacion_id", id);
+  if (pagosLoadErr) return { error: new Error(pagosLoadErr.message) };
+  const movErr = await borrarMovimientoDe("sueldo_pago", (pagos ?? []).map((p) => p.id));
+  if (movErr) return { error: movErr };
 
   const { error: pagosErr } = await supabase
     .from("liquidacion_pagos")
@@ -571,11 +681,128 @@ export function conceptosDesdeEmpleadoYAdelantos(
 }
 
 /**
+ * Parte un adelanto pendiente en dos: `parte` queda en el original (para descontar este mes)
+ * y el resto pasa a un adelanto nuevo, pendiente para el mes siguiente.
+ * Devuelve el original ya achicado, o null si otra compu lo tomó antes.
+ */
+async function partirAdelanto(
+  a: AdelantoRow,
+  parte: number,
+): Promise<{ data: AdelantoRow | null; error: Error | null }> {
+  const total = num(a.monto);
+  const resto = round2(total - parte);
+  const notaResto = `Resto del adelanto del ${formatFechaIso(a.fecha)}`;
+
+  // 1) Crear primero el resto, así nunca se pierde plata si algo falla después.
+  const { data: nuevo, error: insErr } = await supabase
+    .from("adelantos_empleado")
+    .insert({
+      empleado_id: a.empleado_id,
+      monto: resto,
+      fecha: a.fecha,
+      metodo: a.metodo,
+      notas: a.notas ? `${notaResto} · ${a.notas}` : notaResto,
+      created_by: a.created_by,
+      // Sin mes elegido: el resto va al próximo sueldo que se arme.
+    })
+    .select("id")
+    .single();
+  if (insErr || !nuevo) {
+    return { data: null, error: new Error(insErr?.message ?? "No se pudo partir el adelanto") };
+  }
+
+  // 2) Achicar el original, solo si sigue igual y pendiente.
+  const { data: achicado, error: updErr } = await supabase
+    .from("adelantos_empleado")
+    .update({ monto: round2(parte) })
+    .eq("id", a.id)
+    .eq("monto", total)
+    .is("liquidacion_id", null)
+    .select("*")
+    .maybeSingle();
+  if (updErr || !achicado) {
+    await supabase.from("adelantos_empleado").delete().eq("id", nuevo.id);
+    return { data: null, error: updErr ? new Error(updErr.message) : null };
+  }
+  return { data: coerceAdelanto(achicado as AdelantoRow), error: null };
+}
+
+/**
+ * Suma adelantos pendientes a un sueldo ya creado. Solo agrega filas: nunca borra
+ * conceptos ni pagos existentes, así un corte a mitad de camino no pierde nada.
+ */
+async function agregarAdelantosALiquidacion(
+  liq: LiquidacionConDetalle,
+  adelantos: AdelantoRow[],
+): Promise<{ agregados: number; error: Error | null }> {
+  const ids = adelantos.map((a) => a.id);
+  // 1) Reservar los adelantos que sigan pendientes (si otra compu ya los tomó, quedan afuera).
+  const { data: tomados, error: linkErr } = await supabase
+    .from("adelantos_empleado")
+    .update({ liquidacion_id: liq.id })
+    .in("id", ids)
+    .is("liquidacion_id", null)
+    .select("id");
+  if (linkErr) return { agregados: 0, error: new Error(linkErr.message) };
+  const tomadosIds = new Set((tomados ?? []).map((t) => t.id));
+  const aSumar = adelantos.filter((a) => tomadosIds.has(a.id));
+  if (aSumar.length === 0) return { agregados: 0, error: null };
+
+  // 2) Agregar un concepto por adelanto.
+  const nuevos: ConceptoInput[] = aSumar.map((a) => ({
+    tipo: "adelanto",
+    descripcion: `Adelanto ${formatFechaIso(a.fecha)}`,
+    monto: num(a.monto),
+    referencia_id: a.id,
+  }));
+  const { error: insErr } = await supabase.from("liquidacion_conceptos").insert(
+    nuevos.map((c) => ({
+      liquidacion_id: liq.id,
+      tipo: c.tipo,
+      descripcion: c.descripcion,
+      monto: c.monto,
+      referencia_id: c.referencia_id ?? null,
+    })),
+  );
+  if (insErr) {
+    // Devolver los adelantos a pendientes para que se sumen la próxima vez.
+    await supabase
+      .from("adelantos_empleado")
+      .update({ liquidacion_id: null })
+      .in("id", [...tomadosIds])
+      .eq("liquidacion_id", liq.id);
+    return { agregados: 0, error: new Error(insErr.message) };
+  }
+
+  // 3) Recalcular totales con todos los conceptos que quedaron en la base.
+  const { data: todos, error: selErr } = await supabase
+    .from("liquidacion_conceptos")
+    .select("tipo, monto")
+    .eq("liquidacion_id", liq.id);
+  if (selErr) return { agregados: aSumar.length, error: new Error(selErr.message) };
+  const totales = calcularTotalesLiquidacion(
+    (todos ?? []).map((c) => ({ tipo: c.tipo, monto: num(c.monto) })),
+  );
+  const { error: updErr } = await supabase
+    .from("liquidaciones")
+    .update({ ...totales, updated_at: new Date().toISOString() })
+    .eq("id", liq.id);
+  if (updErr) return { agregados: aSumar.length, error: new Error(updErr.message) };
+  return { agregados: aSumar.length, error: null };
+}
+
+/**
  * Deja al día los sueldos de un mes, sin intervención del usuario:
  * - crea el sueldo de cada empleado activo que todavía no tiene (sueldo base + adelantos pendientes);
  * - suma a los sueldos ya creados los adelantos que quedaron pendientes después.
  */
-type ResultadoSync = { creadas: number; actualizadas: number; error: Error | null };
+type ResultadoSync = {
+  creadas: number;
+  actualizadas: number;
+  error: Error | null;
+  /** Sueldos del mes tal como quedaron, solo si no hubo cambios (evita volver a pedirlos). */
+  liquidaciones?: LiquidacionConDetalle[];
+};
 const syncEnCurso = new Map<string, Promise<ResultadoSync>>();
 
 export function sincronizarSueldosDelMes(opts: {
@@ -598,57 +825,55 @@ async function sincronizar(opts: {
   created_by?: string | null;
 }): Promise<ResultadoSync> {
   const fail = (error: Error) => ({ creadas: 0, actualizadas: 0, error });
-  const empleadosRes = await listEmpleados();
+  // Las tres lecturas no dependen entre sí: van juntas.
+  const [empleadosRes, existentes, adelantosRes] = await Promise.all([
+    listEmpleados(),
+    listLiquidaciones({ mes: opts.mes, anio: opts.anio }),
+    listAdelantos({ pendientes: true }),
+  ]);
   if (empleadosRes.error) return fail(empleadosRes.error);
-  const activos = empleadosRes.data.filter((e) => e.activo);
-
-  const existentes = await listLiquidaciones({ mes: opts.mes, anio: opts.anio });
   if (existentes.error) return fail(existentes.error);
-  const porEmpleado = new Map(existentes.data.map((l) => [l.empleado_id, l]));
-
-  const adelantosRes = await listAdelantos({ pendientes: true });
   if (adelantosRes.error) return fail(adelantosRes.error);
+  const activos = empleadosRes.data.filter((e) => e.activo);
+  const porEmpleado = new Map(existentes.data.map((l) => [l.empleado_id, l]));
 
   let creadas = 0;
   let actualizadas = 0;
 
-  // Adelantos nuevos para sueldos ya creados
+  // Adelantos nuevos para sueldos ya creados (sin tocar pagos ni conceptos existentes)
   for (const liq of existentes.data) {
-    const nuevos = adelantosRes.data.filter((a) => a.empleado_id === liq.empleado_id);
+    // Se descuenta del mes hasta cubrir lo que falta pagar. Si un adelanto es mayor,
+    // se parte: una parte va a este mes y el resto queda pendiente para el siguiente.
+    let resta = saldoLiquidacion(liq.total_neto, liq.liquidacion_pagos);
+    const nuevos: AdelantoRow[] = [];
+    const candidatos = adelantosRes.data
+      .filter((a) => a.empleado_id === liq.empleado_id && adelantoVaEnMes(a, opts.mes, opts.anio))
+      .sort((a, b) => a.fecha.localeCompare(b.fecha));
+    for (const a of candidatos) {
+      if (resta <= 0) break;
+      const monto = num(a.monto);
+      if (monto <= resta) {
+        nuevos.push(a);
+        resta = round2(resta - monto);
+        continue;
+      }
+      const partido = await partirAdelanto(a, resta);
+      if (partido.error) return fail(partido.error);
+      if (partido.data) nuevos.push(partido.data);
+      resta = 0;
+    }
     if (nuevos.length === 0) continue;
-    const conceptos: ConceptoInput[] = [
-      ...liq.liquidacion_conceptos.map((c) => ({
-        tipo: c.tipo,
-        descripcion: c.descripcion,
-        monto: num(c.monto),
-        referencia_id: c.referencia_id,
-      })),
-      ...nuevos.map((a) => ({
-        tipo: "adelanto" as const,
-        descripcion: `Adelanto ${formatFechaIso(a.fecha)}`,
-        monto: num(a.monto),
-        referencia_id: a.id,
-      })),
-    ];
-    const saved = await saveLiquidacion(
-      {
-        empleado_id: liq.empleado_id,
-        periodo_mes: liq.periodo_mes,
-        periodo_anio: liq.periodo_anio,
-        conceptos,
-        pagos: liq.liquidacion_pagos.map((p) => ({ fecha: p.fecha, monto: num(p.monto) })),
-        notas: liq.notas ?? undefined,
-      },
-      { id: liq.id },
-    );
-    if (saved.error) return fail(saved.error);
-    actualizadas += 1;
+    const res = await agregarAdelantosALiquidacion(liq, nuevos);
+    if (res.error) return fail(res.error);
+    if (res.agregados > 0) actualizadas += 1;
   }
 
   // Sueldos que faltan
   for (const emp of activos) {
     if (porEmpleado.has(emp.id)) continue;
-    const adelantos = adelantosRes.data.filter((a) => a.empleado_id === emp.id);
+    const adelantos = adelantosRes.data.filter(
+      (a) => a.empleado_id === emp.id && adelantoVaEnMes(a, opts.mes, opts.anio),
+    );
     const conceptos = conceptosDesdeEmpleadoYAdelantos(emp, adelantos).filter((c) => c.monto > 0);
     if (conceptos.length === 0) continue;
     const saved = await saveLiquidacion({
@@ -665,10 +890,80 @@ async function sincronizar(opts: {
     }
     if (!saved.error) creadas += 1;
   }
+  // Si no se tocó nada, lo que se leyó sigue vigente: así quien llama no lo vuelve a pedir.
+  if (creadas === 0 && actualizadas === 0) {
+    return { creadas, actualizadas, error: null, liquidaciones: existentes.data };
+  }
   return { creadas, actualizadas, error: null };
 }
 
-export type LiquidacionConPagos = LiquidacionRow & { liquidacion_pagos: LiquidacionPagoRow[] };
+export type ResultadoSueldoBase = "actualizado" | "tiene_pagos" | "sin_sueldo" | "sin_cambio";
+
+/**
+ * Al cambiar el sueldo base de un empleado: si el sueldo del mes en curso todavía no tiene
+ * pagos, se actualiza con el nuevo monto; si ya tiene, el cambio rige desde el mes siguiente.
+ */
+export async function aplicarSueldoBaseAlMes(
+  empleadoId: string,
+  nuevoBase: number,
+): Promise<{ resultado: ResultadoSueldoBase; error: Error | null }> {
+  if (!isSupabaseConfigured) return { resultado: "sin_sueldo", error: null };
+  const { mes, anio } = periodoActual();
+  const { data: liq, error } = await supabase
+    .from("liquidaciones")
+    .select("id, liquidacion_conceptos(id, tipo, monto), liquidacion_pagos(id)")
+    .eq("empleado_id", empleadoId)
+    .eq("periodo_mes", mes)
+    .eq("periodo_anio", anio)
+    .maybeSingle();
+  if (error) return { resultado: "sin_sueldo", error: new Error(error.message) };
+  if (!liq) return { resultado: "sin_sueldo", error: null };
+  if ((liq.liquidacion_pagos ?? []).length > 0) return { resultado: "tiene_pagos", error: null };
+
+  const base = round2(Math.max(0, num(nuevoBase)));
+  const bases = (liq.liquidacion_conceptos ?? []).filter((c) => c.tipo === "sueldo_base");
+  const actual = round2(bases.reduce((s, c) => s + num(c.monto), 0));
+  if (actual === base) return { resultado: "sin_cambio", error: null };
+
+  const fallo = (e: { message: string }) => ({ resultado: "sin_sueldo" as const, error: new Error(e.message) });
+  const [primero, ...sobrantes] = bases;
+  if (primero && base > 0) {
+    const r = await supabase.from("liquidacion_conceptos").update({ monto: base }).eq("id", primero.id);
+    if (r.error) return fallo(r.error);
+  }
+  const aBorrar = (base > 0 ? sobrantes : bases).map((c) => c.id);
+  if (aBorrar.length > 0) {
+    const r = await supabase.from("liquidacion_conceptos").delete().in("id", aBorrar);
+    if (r.error) return fallo(r.error);
+  }
+  if (!primero && base > 0) {
+    const r = await supabase.from("liquidacion_conceptos").insert({
+      liquidacion_id: liq.id,
+      tipo: "sueldo_base",
+      descripcion: "Sueldo base",
+      monto: base,
+      referencia_id: null,
+    });
+    if (r.error) return fallo(r.error);
+  }
+
+  const { data: todos, error: selErr } = await supabase
+    .from("liquidacion_conceptos")
+    .select("tipo, monto")
+    .eq("liquidacion_id", liq.id);
+  if (selErr) return fallo(selErr);
+  const totales = calcularTotalesLiquidacion(
+    (todos ?? []).map((c) => ({ tipo: c.tipo, monto: num(c.monto) })),
+  );
+  const { error: updErr } = await supabase
+    .from("liquidaciones")
+    .update({ ...totales, updated_at: new Date().toISOString() })
+    .eq("id", liq.id);
+  if (updErr) return fallo(updErr);
+  return { resultado: "actualizado", error: null };
+}
+
+export type LiquidacionConPagos =LiquidacionRow & { liquidacion_pagos: LiquidacionPagoRow[] };
 
 export async function listLiquidacionesEmpleado(
   empleadoId: string,
