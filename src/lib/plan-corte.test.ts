@@ -284,7 +284,7 @@ describe("confirmación", () => {
     expect(a).not.toBe(b);
   });
 
-  it("exige confirmación para señar cuando hay piezas", () => {
+  it("exige plancha disponible para señar cuando hay piezas", () => {
     const ot = newOrdenTrabajo("mat-1");
     ot.titulo = "Cocina";
     ot.items = [

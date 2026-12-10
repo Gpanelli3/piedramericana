@@ -498,9 +498,6 @@ export function motivoPlanSinConfirmar(
   if (!plan || plan.planchas.length === 0) {
     return `No hay plancha disponible para «${titulo}». Elegí otro material o cargá stock.`;
   }
-  if (!plan.confirmado) {
-    return `Confirmá la plancha de «${titulo}» para poder señar.`;
-  }
   return null;
 }
 
@@ -515,7 +512,7 @@ export function validarPlanesConfirmados(
   return null;
 }
 
-/** Para seña: usa el plan ya guardado, sin recatalogar artículos. */
+/** Para seña: usa el plan ya guardado, sin recatalogar artículos. Solo exige que haya plancha; no hace falta confirmarla. */
 export function validarPlanParaSenia(ordenes: OrdenTrabajoWizard[]): string | null {
   for (let i = 0; i < ordenes.length; i += 1) {
     const ot = ordenes[i]!;
@@ -523,8 +520,8 @@ export function validarPlanParaSenia(ordenes: OrdenTrabajoWizard[]): string | nu
     const plan = ot.planCorte;
     if (!plan?.requiereConfirmacion) continue;
     const titulo = ot.titulo.trim() || `OT ${i + 1}`;
-    if (!plan.confirmado || plan.planchas.length === 0) {
-      return `Confirmá la plancha de «${titulo}» para poder señar.`;
+    if (plan.planchas.length === 0) {
+      return `No hay plancha disponible para «${titulo}». Elegí otro material o cargá stock.`;
     }
   }
   return null;

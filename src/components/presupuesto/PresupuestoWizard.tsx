@@ -1657,7 +1657,7 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
             disabled={!showDesperdicio}
           />
         </TableCell>
-        <TableCell className="px-2.5 py-2 align-middle w-[4.75rem]">
+        <TableCell className="px-2.5 py-2 align-middle w-[7rem] min-w-[7rem]">
           <Input
             className={cn(
               inputClass,

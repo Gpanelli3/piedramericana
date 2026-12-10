@@ -25,7 +25,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { OtUbicacionYPlano } from "./OtUbicacionYPlano";
 import { BuscadorMaterial } from "./fields";
 import { PlanCorteOtBanner } from "@/components/presupuesto/PlanCorteOtBanner";
-import type { PlanCorte } from "@/lib/plan-corte";
 import {
   TIPOS_COLOCACION,
   type LineaItemOT,
@@ -136,11 +135,11 @@ export function StepOrdenes({
                     open={ot.panelExpandido}
                     onOpenChange={(open) => patchOrden(ot.key, { panelExpandido: open })}
                   >
-                    <div className="flex min-w-0 items-center gap-2 bg-zinc-900 px-3 py-2 text-white">
+                    <div className="flex min-w-0 items-center gap-2 border-b border-border/70 bg-card px-3 py-2 text-foreground">
                       <CollapsibleTrigger asChild>
                         <button
                           type="button"
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
                           aria-label={ot.panelExpandido ? "Contraer artículo" : "Desplegar artículo"}
                         >
                           <ChevronDown
@@ -152,16 +151,16 @@ export function StepOrdenes({
                           />
                         </button>
                       </CollapsibleTrigger>
-                      <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-white/70">
+                      <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                         OT {idx + 1}
                       </span>
                       <Input
                         id={`${ot.key}-titulo`}
                         aria-invalid={titulosFaltantes?.has(ot.key) || undefined}
                         className={cn(
-                          "h-8 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm text-white shadow-none placeholder:text-white/40 focus-visible:ring-1 focus-visible:ring-white/30",
+                          "h-8 min-w-0 flex-1 border-border bg-background px-2.5 text-sm font-medium text-foreground shadow-sm placeholder:font-normal placeholder:text-muted-foreground/60 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/15",
                           titulosFaltantes?.has(ot.key) &&
-                            "ring-2 ring-red-400 placeholder:text-red-200 focus-visible:ring-red-400 aria-invalid:ring-red-400",
+                            "ring-2 ring-red-400 placeholder:text-red-400 focus-visible:ring-red-400 aria-invalid:ring-red-400",
                         )}
                         placeholder="Nombre *"
                         value={ot.titulo}
@@ -201,7 +200,7 @@ export function StepOrdenes({
                           type="button"
                           size="icon"
                           variant="ghost"
-                          className="h-8 w-8 text-white/60 hover:bg-white/10 hover:text-white"
+                          className="h-8 w-8 text-muted-foreground hover:bg-muted hover:text-destructive"
                           onClick={(e) => {
                             e.stopPropagation();
                             removeOrdenTrabajo(ot.key);
@@ -254,10 +253,10 @@ export function StepOrdenes({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="h-8 gap-1.5 px-1.5 text-amber-800 hover:text-amber-900"
+                            className="h-8 gap-1.5 px-1.5 text-foreground hover:bg-muted hover:text-foreground"
                             onClick={() => addItem(ot.key)}
                           >
-                            <Plus className="h-3.5 w-3.5" />
+                            <Plus className="h-3.5 w-3.5 text-accent" />
                             Agregar sub-ítem
                           </Button>
                           {ot.items.length > 0 || ot.llevaBacha ? (
@@ -283,27 +282,6 @@ export function StepOrdenes({
                             ""
                           }
                           piedraDelCliente={ot.piedraDelCliente === true}
-                          chapaSugeridaId={ot.chapaSugeridaId}
-                          onChangePlan={(plan: PlanCorte | null) => {
-                            const first = plan?.planchas[0];
-                            patchOrden(ot.key, {
-                              planCorte: plan,
-                              chapaSugeridaId: first?.chapaId ?? ot.chapaSugeridaId,
-                              chapaSugeridaBulto: first?.bulto ?? ot.chapaSugeridaBulto,
-                              chapaSugeridaLabel:
-                                plan?.materialLabel || ot.chapaSugeridaLabel,
-                            });
-                          }}
-                          onElegirChapa={(chapa) =>
-                            patchOrden(ot.key, {
-                              chapaSugeridaId: chapa.id,
-                              chapaSugeridaBulto: chapa.bulto,
-                              chapaSugeridaLabel: chapa.label,
-                              planCorte: ot.planCorte
-                                ? { ...ot.planCorte, confirmado: false }
-                                : ot.planCorte,
-                            })
-                          }
                         />
 
                         {ot.llevaBacha ? (
@@ -363,10 +341,10 @@ export function StepOrdenes({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="gap-1.5 text-amber-800 hover:text-amber-900"
+                className="gap-1.5 text-foreground hover:bg-muted hover:text-foreground"
                 onClick={addOrdenTrabajo}
               >
-                <Plus className="h-4 w-4 shrink-0" aria-hidden />
+                <Plus className="h-4 w-4 shrink-0 text-accent" aria-hidden />
                 Agregar artículo
               </Button>
             </div>

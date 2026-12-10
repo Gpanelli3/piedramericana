@@ -108,7 +108,7 @@ export async function aprobarPresupuestoConVentaInicial(opts: {
 
   // Se validan antes de aprobar las causas de rechazo conocidas de la seña. Si no, el presupuesto
   // quedaba aprobado sin venta ni OT, y como un presupuesto aprobado ya no se puede editar,
-  // tampoco se podía confirmar la plancha para señar.
+  // tampoco se podía corregir para señar.
   if (opts.montoSenia > 0) {
     if (!opts.metodo?.trim()) {
       return { error: new Error("Indicá cómo se paga: efectivo, transferencia, cheque o tarjeta.") };
@@ -116,7 +116,7 @@ export async function aprobarPresupuestoConVentaInicial(opts: {
     const payloadSenia = parsePayload(pres.payload as Json);
     const planErr = payloadSenia ? validarPlanParaSenia(payloadSenia.ordenes) : null;
     if (planErr) {
-      return { error: new Error(`${planErr} Editá el presupuesto, confirmá la plancha y volvé a aprobarlo.`) };
+      return { error: new Error(`${planErr} Editá el presupuesto y volvé a aprobarlo.`) };
     }
   }
 

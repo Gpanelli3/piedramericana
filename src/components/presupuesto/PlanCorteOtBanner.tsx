@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,9 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { confirmarPlanCorte, type PlanCorte } from "@/lib/plan-corte";
+import type { PlanCorte } from "@/lib/plan-corte";
 import { PlanCorteCroquis } from "@/components/presupuesto/PlanCorteCroquis";
-import { PickChapaParaOt } from "@/components/presupuesto/wizard/PickChapaParaOt";
 import { cn } from "@/lib/utils";
 
 function formatM2(n: number): string {
@@ -26,9 +25,6 @@ type Props = {
   loading?: boolean;
   materialNombre?: string;
   piedraDelCliente?: boolean;
-  chapaSugeridaId: string | null;
-  onChangePlan: (plan: PlanCorte | null) => void;
-  onElegirChapa: (chapa: { id: string | null; bulto: string; label: string }) => void;
 };
 
 export function PlanCorteOtBanner({
@@ -36,9 +32,6 @@ export function PlanCorteOtBanner({
   loading = false,
   materialNombre,
   piedraDelCliente = false,
-  chapaSugeridaId,
-  onChangePlan,
-  onElegirChapa,
 }: Props) {
   const [abierto, setAbierto] = useState(false);
 
@@ -79,19 +72,6 @@ export function PlanCorteOtBanner({
             </span>
           ) : null}
         </p>
-
-        {primera ? (
-          plan.confirmado ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 ring-1 ring-emerald-200">
-              <CheckCircle2 className="h-3 w-3" aria-hidden />
-              Confirmada
-            </span>
-          ) : (
-            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200">
-              Sin confirmar
-            </span>
-          )
-        ) : null}
 
         <Button
           type="button"
@@ -139,11 +119,15 @@ export function PlanCorteOtBanner({
               </div>
             ))}
 
-            <PickChapaParaOt
-              materialNombre={materialNombre}
-              valueId={chapaSugeridaId}
-              onChange={onElegirChapa}
-            />
+            {primera ? (
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-xs font-medium">Chapa señalada</p>
+                <p className="truncate rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm tabular-nums">
+                  {primera.bulto} · {primera.largoCm}×{primera.anchoCm} cm (
+                  {formatM2((primera.largoCm * primera.anchoCm) / 10000)} m²)
+                </p>
+              </div>
+            ) : null}
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0">
@@ -152,17 +136,6 @@ export function PlanCorteOtBanner({
                 Cerrar
               </Button>
             </DialogClose>
-            {primera && !plan.confirmado ? (
-              <Button
-                type="button"
-                onClick={() => {
-                  onChangePlan(confirmarPlanCorte(plan));
-                  setAbierto(false);
-                }}
-              >
-                Confirmar plancha
-              </Button>
-            ) : null}
           </DialogFooter>
         </DialogContent>
       </Dialog>

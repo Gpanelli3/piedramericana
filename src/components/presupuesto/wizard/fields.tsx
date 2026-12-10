@@ -464,7 +464,8 @@ export function BuscadorMaterial({
   }, [etiqueta, open]);
 
   const filtrados = useMemo(() => {
-    const q = textoBusqueda(query);
+    // Recién abierto muestra todas: el texto actual se filtra recién cuando se escribe.
+    const q = editado ? textoBusqueda(query) : "";
     if (!q) return planchas;
     return planchas.filter((p) => {
       const blob = textoBusqueda(
@@ -472,7 +473,7 @@ export function BuscadorMaterial({
       );
       return blob.includes(q);
     });
-  }, [planchas, query]);
+  }, [planchas, query, editado]);
 
   const qTrim = query.trim();
   const coincideExacto = planchas.some((p) => {
@@ -482,7 +483,7 @@ export function BuscadorMaterial({
       textoBusqueda(p.materialLabel) === q
     );
   });
-  const ofreceLibre = qTrim.length > 0 && !coincideExacto;
+  const ofreceLibre = editado && qTrim.length > 0 && !coincideExacto;
   const totalOpciones = filtrados.length + (ofreceLibre ? 1 : 0);
 
   useEffect(() => {
@@ -565,7 +566,7 @@ export function BuscadorMaterial({
         type="text"
         aria-label="Piedra que trae el cliente"
         placeholder="Piedra que trae el cliente"
-        className="h-8 w-72 rounded-md border border-white/20 bg-white px-2.5 text-xs text-zinc-900 shadow-none outline-none placeholder:text-zinc-400 focus-visible:ring-2 focus-visible:ring-white/70"
+        className="h-8 w-72 rounded-md border border-border bg-background px-2.5 text-xs text-foreground shadow-sm outline-none placeholder:text-muted-foreground/60 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/15"
         value={textoLibre}
         onChange={(e) => onChange(seleccionTextoLibre(e.target.value))}
       />
@@ -584,13 +585,15 @@ export function BuscadorMaterial({
         aria-label="Buscar plancha"
         disabled={loading}
         placeholder={loading ? "Cargando planchas…" : "Buscar plancha o texto libre..."}
-        className="h-8 w-72 rounded-md border border-white/20 bg-white px-2.5 text-xs text-zinc-900 shadow-none outline-none placeholder:text-zinc-400 focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-60"
+        className="h-8 w-72 rounded-md border border-border bg-background px-2.5 text-xs text-foreground shadow-sm outline-none placeholder:text-muted-foreground/60 focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/15 disabled:opacity-60"
         value={open ? query : etiqueta}
         onMouseDown={() => {
           if (!open) {
-            setQuery("");
+            // Queda el texto actual seleccionado: se puede escribir encima o borrarlo.
+            setQuery(etiqueta);
             setEditado(false);
             setOpen(true);
+            requestAnimationFrame(() => inputRef.current?.select());
           }
         }}
         onFocus={() => setOpen(true)}
