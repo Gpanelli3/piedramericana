@@ -288,6 +288,11 @@ export function VistaStock() {
           refreshRemitos={reloadRemitosHistoria}
           setChapas={setChapas}
           existingBultosLower={existingBultosLower}
+          onMaterialCreated={(m) => {
+            queryClient.setQueryData<MaterialOption[]>(queryKeys.stockMateriales, (prev = []) =>
+              [...prev, m].sort((a, b) => a.name.localeCompare(b.name, "es")),
+            );
+          }}
         />
 
         <DisponibilidadProductoSheet

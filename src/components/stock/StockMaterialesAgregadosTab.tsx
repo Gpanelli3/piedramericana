@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,6 +14,8 @@ import {
 import { Search, ArrowUpDown, Box } from "lucide-react";
 import type { ChapaRow, MaterialCatalogLookup } from "@/lib/stock-api";
 import { aggregateChapasPorMaterial } from "@/lib/stock-api";
+import { fetchListasPrecio, fetchPreciosMaterialesPorLista } from "@/lib/articulos-api";
+import type { ListaPrecioRow } from "@/types/articulos";
 
 type SortKey =
   | "materialLabel"
@@ -26,7 +28,7 @@ type SortKey =
   | "m2Retazo"
   | "retazosCount"
   | "m2SobrantePrevisto"
-  | "costoUsdTotal";
+  | "precioVentaM2";
 
 type Props = {
   chapas: ChapaRow[];
@@ -38,9 +40,9 @@ function formatM2(n: number) {
   return n.toLocaleString("es-AR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-function formatUsd(n: number | null) {
+function formatPrecio(n: number | null, moneda: "ars" | "usd") {
   if (n == null || !Number.isFinite(n)) return "—";
-  return `$${Math.round(n).toLocaleString("es-AR")}`;
+  return `${moneda === "usd" ? "US$" : "$"}${Math.round(n).toLocaleString("es-AR")}`;
 }
 
 function dash(v: string | null | undefined) {
@@ -57,9 +59,33 @@ export function StockMaterialesAgregadosTab({
   const [sortKey, setSortKey] = useState<SortKey>("materialLabel");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
+  /** Lista de precio principal (la primera activa) y su precio de venta por m² de cada material. */
+  const [lista, setLista] = useState<ListaPrecioRow | null>(null);
+  const [preciosVenta, setPreciosVenta] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    let cancel = false;
+    void (async () => {
+      const listas = await fetchListasPrecio();
+      const principal = listas.data?.[0] ?? null;
+      if (cancel || !principal) return;
+      const precios = await fetchPreciosMaterialesPorLista(principal.id);
+      if (cancel) return;
+      setLista(principal);
+      setPreciosVenta(precios.data ?? {});
+    })();
+    return () => {
+      cancel = true;
+    };
+  }, []);
+
   const all = useMemo(
-    () => aggregateChapasPorMaterial(chapas, materiales),
-    [chapas, materiales],
+    () =>
+      aggregateChapasPorMaterial(chapas, materiales).map((r) => ({
+        ...r,
+        precioVentaM2: r.materialId ? (preciosVenta[r.materialId] ?? null) : null,
+      })),
+    [chapas, materiales, preciosVenta],
   );
 
   const filas = useMemo(() => {
@@ -147,7 +173,11 @@ export function StockMaterialesAgregadosTab({
               <SortHead label="Retazos" column="retazosCount" align="right" />
               <SortHead label="m² disp." column="m2Disponibles" align="right" />
               <SortHead label="m² res." column="m2Reservados" align="right" />
-              <SortHead label="Costo USD" column="costoUsdTotal" align="right" />
+              <SortHead
+                label={`Precio venta m²${lista ? ` (${lista.moneda.toUpperCase()})` : ""}`}
+                column="precioVentaM2"
+                align="right"
+              />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -195,7 +225,7 @@ export function StockMaterialesAgregadosTab({
                     {row.m2Reservados > 0 ? formatM2(row.m2Reservados) : "—"}
                   </TableCell>
                   <TableCell className="text-right tabular-nums font-medium">
-                    {formatUsd(row.costoUsdTotal)}
+                    {formatPrecio(row.precioVentaM2, lista?.moneda ?? "ars")}
                   </TableCell>
                 </TableRow>
               ))

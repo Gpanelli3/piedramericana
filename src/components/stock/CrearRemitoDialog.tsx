@@ -34,6 +34,7 @@ import {
 } from "@/lib/stock-api";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { ProveedorFormDialog } from "@/components/proveedores/ProveedorFormDialog";
+import { NuevoMaterialDialog } from "@/components/stock/NuevoMaterialDialog";
 import { toast } from "sonner";
 
 const MAX_NOTAS = 200;
@@ -174,6 +175,8 @@ type CrearRemitoDialogProps = {
   initialOrigen?: OrigenPlaca;
   importacionId?: string | null;
   onSaved?: () => void;
+  /** Material creado desde el botón + de la línea, para que la pantalla lo sume a su lista. */
+  onMaterialCreated?: (material: MaterialOption) => void;
 };
 
 export function CrearRemitoDialog({
@@ -189,6 +192,7 @@ export function CrearRemitoDialog({
   initialOrigen,
   importacionId,
   onSaved,
+  onMaterialCreated,
 }: CrearRemitoDialogProps) {
   const navigate = useNavigate();
   const [proveedorDialog, setProveedorDialog] = useState(false);
@@ -202,6 +206,15 @@ export function CrearRemitoDialog({
   const [origenPlaca, setOrigenPlaca] = useState<OrigenPlaca>("nacional");
   const [lines, setLines] = useState<LineDraft[]>(() => [blankLine()]);
   const [saving, setSaving] = useState(false);
+  const [materialesNuevos, setMaterialesNuevos] = useState<MaterialOption[]>([]);
+  /** Línea que pidió crear un material nuevo (abre el diálogo). */
+  const [lineaNuevoMaterial, setLineaNuevoMaterial] = useState<number | null>(null);
+  const materialesTodos = useMemo(() => {
+    const ids = new Set(materiales.map((m) => m.id));
+    const extra = materialesNuevos.filter((m) => !ids.has(m.id));
+    if (extra.length === 0) return materiales;
+    return [...materiales, ...extra].sort((a, b) => a.name.localeCompare(b.name, "es"));
+  }, [materiales, materialesNuevos]);
   const [loadErr, setLoadErr] = useState<string | null>(null);
 
   const reloadSuppliers = useCallback(async () => {
@@ -246,12 +259,13 @@ export function CrearRemitoDialog({
   const materialLabelForLine = useCallback(
     (l: LineDraft) => {
       if (l.material_id) {
-        const m = materiales.find((x) => x.id === l.material_id);
+        const m = materialesTodos.find((x) => x.id === l.material_id);
         return m?.name?.trim() || l.material_other.trim();
       }
-      return l.material_other.trim();
+      // Sin material elegido no hay nombre: el material se elige de la lista o se crea con el +.
+      return "";
     },
-    [materiales],
+    [materialesTodos],
   );
 
   const patchLine = useCallback((idx: number, patch: Partial<LineDraft>) => {
@@ -299,8 +313,7 @@ export function CrearRemitoDialog({
     });
   }, []);
 
-  const materialSelectValue = (ln: LineDraft) =>
-    ln.material_id || (ln.otro ? "__otro__" : undefined);
+  const materialSelectValue = (ln: LineDraft) => ln.material_id || undefined;
 
   const applyRemitoNumero = useCallback((raw: string, field: "branch" | "serial") => {
     const parsed = parseRemitoNumero(raw);
@@ -342,6 +355,11 @@ export function CrearRemitoDialog({
       }
       if (!d.lote_codigo.trim()) {
         toast.error(`Línea ${i + 1}: el lote es obligatorio.`);
+        return;
+      }
+      const precio = Number(d.precio.trim().replace(",", "."));
+      if (!d.precio.trim() || !Number.isFinite(precio) || precio <= 0) {
+        toast.error(`Línea ${i + 1}: el precio por m² es obligatorio.`);
         return;
       }
       if (d.modo_medidas === "iguales") {
@@ -533,6 +551,34 @@ export function CrearRemitoDialog({
         }}
       />
 
+      <NuevoMaterialDialog
+        open={lineaNuevoMaterial !== null}
+        onOpenChange={(o) => {
+          if (!o) setLineaNuevoMaterial(null);
+        }}
+        onCreated={(m) => {
+          const opcion: MaterialOption = {
+            id: m.id,
+            name: m.name,
+            unit: m.unit,
+            material_kind: m.material_kind,
+            peso_por_m2_kg: m.peso_por_m2_kg,
+            bulk_stock_kg: m.bulk_stock_kg ?? 0,
+            stock_qty: m.stock_qty ?? 0,
+            familia: m.familia ?? null,
+            codigo: m.codigo ?? null,
+            costo_usd: m.costo_usd ?? null,
+            espesor_mm: m.espesor_mm ?? null,
+          };
+          setMaterialesNuevos((prev) => [...prev, opcion]);
+          onMaterialCreated?.(opcion);
+          if (lineaNuevoMaterial !== null) {
+            patchLine(lineaNuevoMaterial, { material_id: m.id, material_other: m.name, otro: false });
+          }
+          setLineaNuevoMaterial(null);
+        }}
+      />
+
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className={dialogFormClassName}>
           <DialogHeader>
@@ -644,41 +690,50 @@ export function CrearRemitoDialog({
 
                   <div className="space-y-1">
                     <Label className="text-xs">Material</Label>
-                    <Select
-                      value={materialSelectValue(ln)}
-                      onValueChange={(v) => {
-                        if (v === "__otro__") {
-                          patchLine(idx, { material_id: null, material_other: "", otro: true });
-                          return;
-                        }
-                        const m = materiales.find((x) => x.id === v);
-                        patchLine(idx, {
-                          material_id: v,
-                          material_other: m?.name ?? "",
-                          otro: false,
-                        });
-                      }}
-                    >
-                      <SelectTrigger className="h-9 w-full text-sm">
-                        <SelectValue placeholder="Elegir material…" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {materiales.map((m) => (
-                          <SelectItem key={m.id} value={m.id}>
-                            {m.name}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value="__otro__">Otro (escribir nombre)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {ln.otro ? (
-                      <Input
-                        className="h-9 text-sm"
-                        placeholder="Nombre del material"
-                        value={ln.material_other}
-                        onChange={(e) => patchLine(idx, { material_other: e.target.value })}
-                      />
-                    ) : null}
+                    <div className="flex gap-2">
+                      <Select
+                        value={materialSelectValue(ln)}
+                        onValueChange={(v) => {
+                          const m = materialesTodos.find((x) => x.id === v);
+                          patchLine(idx, {
+                            material_id: v,
+                            material_other: m?.name ?? "",
+                            otro: false,
+                          });
+                        }}
+                      >
+                        <SelectTrigger className="h-9 min-w-0 flex-1 text-sm">
+                          <SelectValue placeholder="Elegir material…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {materialesTodos.map((m) => (
+                            <SelectItem key={m.id} value={m.id}>
+                              {m.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        type="button"
+                        size="icon"
+                        className="h-9 w-9 shrink-0"
+                        aria-label="Nuevo material"
+                        onClick={() => setLineaNuevoMaterial(idx)}
+                        disabled={!isSupabaseConfigured}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Precio por m² *</Label>
+                    <Input
+                      className="h-9 text-sm"
+                      inputMode="decimal"
+                      placeholder="0"
+                      value={ln.precio}
+                      onChange={(e) => patchLine(idx, { precio: e.target.value })}
+                    />
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -881,16 +936,6 @@ export function CrearRemitoDialog({
                     </div>
                   )}
 
-                  <div className="space-y-1">
-                    <Label className="text-xs">Precio por m² (opcional)</Label>
-                    <Input
-                      className="h-9 text-sm"
-                      inputMode="decimal"
-                      placeholder="0"
-                      value={ln.precio}
-                      onChange={(e) => patchLine(idx, { precio: e.target.value })}
-                    />
-                  </div>
                 </div>
               );
             })}
