@@ -1,6 +1,6 @@
 import type { PlanCortePlancha } from "@/lib/plan-corte";
 
-const PIEZA_COLORS = [
+export const PIEZA_COLORS = [
   "#1e4e7a",
   "#8a4b1f",
   "#5b3d6e",
@@ -18,9 +18,11 @@ function medida(a: number, b: number): string {
 type Props = {
   plancha: PlanCortePlancha;
   className?: string;
+  /** Color de cada pieza (por ejemplo, uno por trabajo). Si falta, va uno por pieza. */
+  colorDePieza?: (key: string, index: number) => string;
 };
 
-export function PlanCorteCroquis({ plancha, className }: Props) {
+export function PlanCorteCroquis({ plancha, className, colorDePieza }: Props) {
   const w = Math.max(plancha.largoCm, 1);
   const h = Math.max(plancha.anchoCm, 1);
   const pad = 8;
@@ -83,7 +85,7 @@ export function PlanCorteCroquis({ plancha, className }: Props) {
             y={p.yCm}
             width={p.largoCm}
             height={p.anchoCm}
-            fill={PIEZA_COLORS[i % PIEZA_COLORS.length]}
+            fill={colorDePieza ? colorDePieza(p.key, i) : PIEZA_COLORS[i % PIEZA_COLORS.length]}
             stroke="#0b0b0b"
             strokeWidth={Math.max(w, h) / 350}
           />

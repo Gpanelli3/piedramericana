@@ -7,6 +7,7 @@ export const WORKSPACE_TABS = [
   "administracion",
   "medicion",
   "produccion",
+  "conciliacion",
   "cantera",
   "stock",
   "proveedores",

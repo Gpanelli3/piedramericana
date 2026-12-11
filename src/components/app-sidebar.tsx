@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   LogOut,
   Mountain,
+  Layers,
   Package,
   Plus,
   Settings,
@@ -107,6 +108,12 @@ const NAV_ITEMS: NavItemDef[] = [
     label: "Órdenes de Trabajo",
     icon: <Wrench className="h-[18px] w-[18px]" />,
     roles: ["cortador", "produccion", "medidor", "admin"],
+  },
+  {
+    id: "conciliacion",
+    label: "Conciliación",
+    icon: <Layers className="h-[18px] w-[18px]" />,
+    roles: ["cortador", "produccion", "admin", "administracion"],
   },
   {
     id: "cantera",

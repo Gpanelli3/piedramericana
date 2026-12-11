@@ -15,6 +15,9 @@ export const VISTAS = {
   produccion: diferido(() =>
     import("@/components/vista-produccion-shell").then((m) => m.VistaProduccionShell),
   ),
+  conciliacion: diferido(() =>
+    import("@/components/vista-conciliacion").then((m) => m.VistaConciliacion),
+  ),
   cantera: diferido(() => import("@/components/vista-cantera").then((m) => m.VistaCantera)),
   stock: diferido(() => import("@/components/vista-stock").then((m) => m.VistaStock)),
   proveedores: diferido(() =>
