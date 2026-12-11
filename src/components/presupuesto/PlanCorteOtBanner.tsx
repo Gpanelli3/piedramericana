@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Recycle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { PlanCorte } from "@/lib/plan-corte";
+import type { PlanCorte, SobranteSugerido } from "@/lib/plan-corte";
 import { PlanCorteCroquis } from "@/components/presupuesto/PlanCorteCroquis";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +25,9 @@ type Props = {
   loading?: boolean;
   materialNombre?: string;
   piedraDelCliente?: boolean;
+  /** Sobrante de otro trabajo donde entran todas las piezas. */
+  sobrante?: SobranteSugerido | null;
+  onUsarSobrante?: () => void;
 };
 
 export function PlanCorteOtBanner({
@@ -32,6 +35,8 @@ export function PlanCorteOtBanner({
   loading = false,
   materialNombre,
   piedraDelCliente = false,
+  sobrante = null,
+  onUsarSobrante,
 }: Props) {
   const [abierto, setAbierto] = useState(false);
 
@@ -84,6 +89,30 @@ export function PlanCorteOtBanner({
         </Button>
       </div>
 
+      {sobrante && onUsarSobrante ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-amber-200/70 bg-amber-50/60 px-3 py-2">
+          <Recycle className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+          <p className="min-w-0 flex-1 text-sm text-foreground">
+            Hay un sobrante que sirve:{" "}
+            <span className="font-medium tabular-nums">
+              {sobrante.bulto} · {sobrante.largoCm}×{sobrante.anchoCm} cm
+            </span>{" "}
+            <span className="text-xs text-muted-foreground tabular-nums">
+              (usa {Math.round(sobrante.pctSobrante)} % en vez de {Math.round(sobrante.pctActual)} %)
+            </span>
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 border-amber-300 text-xs"
+            onClick={onUsarSobrante}
+          >
+            Usar sobrante
+          </Button>
+        </div>
+      ) : null}
+
       <Dialog open={abierto} onOpenChange={setAbierto}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl" showCloseButton>
           <DialogHeader>
@@ -108,26 +137,21 @@ export function PlanCorteOtBanner({
 
             {plan.planchas.map((p, i) => (
               <div key={`${p.chapaId}-${i}`} className="space-y-1.5">
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-foreground tabular-nums">
                   Plancha {i + 1}
                   {plan.planchas.length > 1 ? ` de ${plan.planchas.length}` : ""} ·{" "}
-                  <span className="font-mono font-medium text-foreground">{p.bulto}</span>
+                  <span className="font-medium">{p.bulto}</span> · {p.largoCm}×{p.anchoCm} cm
+                  {p.esRetazo ? (
+                    <span className="ml-2 inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 align-middle text-[11px] font-medium text-amber-800 ring-1 ring-amber-200">
+                      Sobrante
+                    </span>
+                  ) : null}
                 </p>
                 <div className="overflow-hidden rounded-xl border border-border bg-muted/20 p-2">
                   <PlanCorteCroquis plancha={p} className="mx-auto h-64 w-full" />
                 </div>
               </div>
             ))}
-
-            {primera ? (
-              <div className="min-w-0 space-y-1.5">
-                <p className="text-xs font-medium">Chapa señalada</p>
-                <p className="truncate rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm tabular-nums">
-                  {primera.bulto} · {primera.largoCm}×{primera.anchoCm} cm (
-                  {formatM2((primera.largoCm * primera.anchoCm) / 10000)} m²)
-                </p>
-              </div>
-            ) : null}
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0">

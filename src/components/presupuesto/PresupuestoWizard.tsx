@@ -100,8 +100,10 @@ import {
 import type { MaterialWizardRow } from "@/types/material-catalog";
 import {
   chapaIdsDePlan,
+  mejorSobrante,
   piezasDesdeOrden,
   planificarCorte,
+  type SobranteSugerido,
 } from "@/lib/plan-corte";
 import {
   DOLAR_SIN_CARGAR,
@@ -315,6 +317,10 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
     newOrdenTrabajo(""),
   ]);
   const [planCorteLoading, setPlanCorteLoading] = useState(false);
+  /** Por OT: sobrante de otro trabajo donde entran todas las piezas (si el plan usa una plancha entera). */
+  const [sobrantes, setSobrantes] = useState<
+    Record<string, SobranteSugerido & { materialLabel: string }>
+  >({});
   const [descuentoGlobalPct, setDescuentoGlobalPct] = useState("");
 
   const [logistica, setLogistica] = useState<LogisticaPresupuesto>(() => ({
@@ -822,6 +828,7 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
       void (async () => {
         setPlanCorteLoading(true);
         const nextPlans = new Map<string, OrdenTrabajoWizard["planCorte"]>();
+        const nextSobrantes: Record<string, SobranteSugerido & { materialLabel: string }> = {};
         for (const ot of ordenes) {
           if (ot.piedraDelCliente) {
             nextPlans.set(ot.key, null);
@@ -868,6 +875,14 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
             materialLabel: materialNombre,
             forzarChapaIds: ot.chapaSugeridaId ? [ot.chapaSugeridaId] : null,
           });
+          const sobrante = mejorSobrante({ piezas, planchas, plan });
+          if (sobrante) {
+            const row = candidatas.data.find((c) => c.id === sobrante.chapaId);
+            nextSobrantes[ot.key] = {
+              ...sobrante,
+              materialLabel: row?.material_label?.trim() || materialNombre,
+            };
+          }
           if (ot.planCorte?.confirmado) {
             const prev = new Set(chapaIdsDePlan(ot.planCorte));
             const next = new Set(chapaIdsDePlan(plan));
@@ -878,6 +893,7 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
           nextPlans.set(ot.key, plan);
         }
         if (cancel) return;
+        setSobrantes(nextSobrantes);
         setOrdenes((rows) =>
           rows.map((r) => {
             if (!nextPlans.has(r.key)) return r;
@@ -1833,6 +1849,16 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
                 renderLineaCells={renderLineaCells}
                 ocultarUbicacion
                 planCorteLoading={planCorteLoading}
+                sobrantes={sobrantes}
+                onUsarSobrante={(otKey) => {
+                  const s = sobrantes[otKey];
+                  if (!s) return;
+                  patchOrden(otKey, {
+                    chapaSugeridaId: s.chapaId,
+                    chapaSugeridaBulto: s.bulto,
+                    chapaSugeridaLabel: `${s.materialLabel} · ${s.largoCm}×${s.anchoCm} cm`,
+                  });
+                }}
                 sinMarco
                 titulosFaltantes={faltantes?.tituloOt}
                 materialesFaltantes={faltantes?.material}

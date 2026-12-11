@@ -5,6 +5,7 @@ import {
   ALTO_ALZADA_CM,
   ALTO_ZOCALO_CM,
   confirmarPlanCorte,
+  mejorSobrante,
   fingerprintPlanCorte,
   otRequierePlanConfirmado,
   packGuillotineForTest,
@@ -317,5 +318,43 @@ describe("confirmación", () => {
       }),
     );
     expect(validarPlanesConfirmados([ot], [mesada])).toBeNull();
+  });
+});
+
+describe("mejorSobrante", () => {
+  const slab = (id: string, largoCm: number, anchoCm: number, esRetazo: boolean) => ({
+    id,
+    bulto: id,
+    largoCm,
+    anchoCm,
+    loteCodigo: null,
+    esRetazo,
+  });
+  const planchas = [
+    slab("R-chico", 85, 45, true),
+    slab("R-120", 120, 62, true),
+    slab("R-140", 140, 55, true),
+    slab("ENTERA", 280, 170, false),
+  ];
+  const piezas = [{ key: "p1", itemKey: "i1", label: "Pieza", largoCm: 100, anchoCm: 50 }];
+
+  it("sugiere el sobrante que mejor se aprovecha si el plan usa una plancha entera", () => {
+    const plan = planificarCorte({ piezas, planchas, forzarChapaIds: ["ENTERA"] });
+    const s = mejorSobrante({ piezas, planchas, plan });
+    expect(s?.chapaId).toBe("R-120");
+    expect(Math.round(s!.pctSobrante)).toBe(67);
+    expect(Math.round(s!.pctActual)).toBe(11);
+  });
+
+  it("no sugiere nada si el plan ya usa un sobrante", () => {
+    const plan = planificarCorte({ piezas, planchas });
+    expect(plan.planchas[0]?.esRetazo).toBe(true);
+    expect(mejorSobrante({ piezas, planchas, plan })).toBeNull();
+  });
+
+  it("no sugiere nada si las piezas no entran en ningún sobrante", () => {
+    const grande = [{ key: "p1", itemKey: "i1", label: "Mesada", largoCm: 200, anchoCm: 60 }];
+    const plan = planificarCorte({ piezas: grande, planchas, forzarChapaIds: ["ENTERA"] });
+    expect(mejorSobrante({ piezas: grande, planchas, plan })).toBeNull();
   });
 });

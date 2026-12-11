@@ -20,6 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { MaterialWizardRow } from "@/types/material-catalog";
 import type { PlanchaBuscadorRow } from "@/lib/stock-api";
+import type { SobranteSugerido } from "@/lib/plan-corte";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { OtUbicacionYPlano } from "./OtUbicacionYPlano";
@@ -57,6 +58,9 @@ export type StepOrdenesProps = {
   /** Si true, la ubicación se carga en la cabecera y no se repite por OT. */
   ocultarUbicacion?: boolean;
   planCorteLoading?: boolean;
+  /** Por OT: sobrante de otro trabajo que sirve para sus piezas. */
+  sobrantes?: Record<string, SobranteSugerido>;
+  onUsarSobrante?: (otKey: string) => void;
   /** Sin tarjeta ni encabezado propio (cuando va dentro de un paso). */
   sinMarco?: boolean;
   /** keys de OTs a marcar en rojo por falta de nombre o de material. */
@@ -84,6 +88,8 @@ export function StepOrdenes({
   renderLineaCells,
   ocultarUbicacion = false,
   planCorteLoading = false,
+  sobrantes,
+  onUsarSobrante,
   sinMarco = false,
   titulosFaltantes,
   materialesFaltantes,
@@ -282,6 +288,8 @@ export function StepOrdenes({
                             ""
                           }
                           piedraDelCliente={ot.piedraDelCliente === true}
+                          sobrante={sobrantes?.[ot.key] ?? null}
+                          onUsarSobrante={() => onUsarSobrante?.(ot.key)}
                         />
 
                         {ot.llevaBacha ? (

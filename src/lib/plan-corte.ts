@@ -466,6 +466,55 @@ export function planificarCorte(opts: {
   };
 }
 
+export type SobranteSugerido = {
+  chapaId: string;
+  bulto: string;
+  largoCm: number;
+  anchoCm: number;
+  /** % de la plancha que se aprovecha usando el sobrante. */
+  pctSobrante: number;
+  /** % que se aprovecha con la plancha que usa el plan hoy. */
+  pctActual: number;
+};
+
+/**
+ * Si el plan usa alguna plancha entera y todas las piezas entran en un sobrante
+ * (retazo) de la misma piedra, devuelve el sobrante que mejor se aprovecha.
+ */
+export function mejorSobrante(opts: {
+  piezas: PiezaPlanCorte[];
+  planchas: PlanchaCandidata[];
+  plan: PlanCorte;
+}): SobranteSugerido | null {
+  const { piezas, planchas, plan } = opts;
+  if (piezas.length === 0 || plan.planchas.length === 0) return null;
+  if (plan.planchas.every((p) => p.esRetazo)) return null;
+  const enUso = new Set(plan.planchas.map((p) => p.chapaId));
+  let mejor: SobranteSugerido | null = null;
+  for (const r of planchas) {
+    if (!r.esRetazo || enUso.has(r.id)) continue;
+    const prueba = planificarCorte({
+      piezas,
+      planchas: [r],
+      discoCm: plan.discoCm,
+      permiteRotar: plan.permiteRotar,
+    });
+    if (prueba.piezasSinCabida.length > 0 || prueba.planchas.length !== 1) continue;
+    const pct = prueba.planchas[0]!.pctAprovechado;
+    if (!mejor || pct > mejor.pctSobrante) {
+      mejor = {
+        chapaId: r.id,
+        bulto: r.bulto,
+        largoCm: r.largoCm,
+        anchoCm: r.anchoCm,
+        pctSobrante: pct,
+        pctActual: plan.pctAprovechado,
+      };
+    }
+  }
+  return mejor;
+}
+
 export function confirmarPlanCorte(plan: PlanCorte): PlanCorte {
   if (!plan.requiereConfirmacion) return { ...plan, confirmado: false };
   if (plan.planchas.length === 0) return { ...plan, confirmado: false };
