@@ -87,7 +87,7 @@ export function IncentivosCatalogo() {
         <p className="text-sm text-muted-foreground">
           Comisiones, premios y bonos. Cada alta sale también en Finanzas como sueldo.
         </p>
-        <Button type="button" className="h-9 gap-1.5" onClick={() => setDialogAbierto(true)}>
+        <Button type="button" className="h-9 gap-1.5" onClick={() => setDialogAbierto(true)} data-guia="accion-principal">
           <Plus className="h-4 w-4" />
           Nuevo
         </Button>
@@ -96,7 +96,7 @@ export function IncentivosCatalogo() {
         <p className="text-xs text-muted-foreground">Pesos de este mes</p>
         <p className="mt-1 text-lg font-semibold tabular-nums">{formatPesos(totalMes)}</p>
       </div>
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]" data-guia="lista">
         <Table>
           <TableHeader>
             <TableRow>

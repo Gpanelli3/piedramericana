@@ -89,6 +89,7 @@ export function GastosFijosPanel({ onRegistrado }: { onRegistrado?: () => void }
         <Button
           type="button"
           className="h-9 gap-1.5"
+          data-guia="accion-principal"
           onClick={() => {
             setEditando(null);
             setAbierto(true);
@@ -98,7 +99,7 @@ export function GastosFijosPanel({ onRegistrado }: { onRegistrado?: () => void }
           Plantilla
         </Button>
       </div>
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]" data-guia="lista">
         <Table>
           <TableHeader>
             <TableRow>

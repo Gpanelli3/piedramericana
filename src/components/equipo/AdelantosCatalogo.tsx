@@ -135,7 +135,7 @@ export function AdelantosCatalogo() {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3" data-guia="resumen">
         <div className="rounded-lg border border-border bg-white px-4 py-3">
           <p className="text-xs text-muted-foreground">Pendientes de descontar</p>
           <p className="mt-1 text-lg font-semibold tabular-nums">
@@ -196,6 +196,7 @@ export function AdelantosCatalogo() {
         <Button
           type="button"
           className="h-9 gap-1.5 shrink-0"
+          data-guia="accion-principal"
           onClick={() => {
             setEditando(null);
             setDialogAbierto(true);
@@ -211,7 +212,7 @@ export function AdelantosCatalogo() {
           Configurá Supabase para registrar adelantos y viáticos.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]" data-guia="lista">
           <Table>
             <TableHeader>
               <TableRow>

@@ -31,8 +31,7 @@ import { guardarGuiasVistas, leerGuiasVistas } from "@/lib/guia/guia-api";
 import {
   GUIA_BIENVENIDA,
   GUIA_GENERAL,
-  GUIAS_MODULO,
-  guiaModuloClave,
+  guiaDePantalla,
   pasosRecorridoGeneral,
   type PasoGuia,
 } from "@/lib/guia/pasos";
@@ -57,6 +56,11 @@ const tabDesde = (v: string | null): WorkspaceTab =>
 
 /** Tiempo para que el menú termine de desplegarse antes de marcar sus ítems. */
 const ESPERA_MENU_MS = 380;
+
+/** Cada cuánto se fija si la pantalla ya cargó, y cuánto espera antes de arrancar sin lo opcional. */
+const REVISION_MS = 400;
+const ESPERA_OPCIONALES_MS = 3200;
+const ESPERA_MAXIMA_MS = 12000;
 
 const existe = (p: PasoGuia) => !p.elemento || document.querySelector(p.elemento) !== null;
 
@@ -131,14 +135,29 @@ export function GuiaProvider({ children }: { children: ReactNode }) {
         // Solo se sale con la X o con "Terminar": un click suelto afuera no corta el recorrido.
         let cierrePedido = false;
         let marcarAlCerrar = true;
+        let terminado = false;
+        // driver.js no avisa el cierre (onDestroyed) si se cierra mientras está apareciendo:
+        // por eso también se llama a mano después de cada destroy().
+        const finalizar = () => {
+          if (terminado) return;
+          terminado = true;
+          actual.current = null;
+          setGuiaActiva(false);
+          // El recorrido baja por el menú: al terminar, vuelve arriba (logo y usuario).
+          if (opts.expandirMenu) document.querySelector("aside")?.scrollTo({ top: 0 });
+          if (marcarAlCerrar) opts.alTerminar();
+        };
         const d: Driver = driver({
           disableActiveInteraction: true,
           onCloseClick: () => {
             cierrePedido = true;
             d.destroy();
+            finalizar();
           },
           onDestroyStarted: () => {
-            if (cierrePedido || !d.hasNextStep()) d.destroy();
+            if (!cierrePedido && d.hasNextStep()) return;
+            d.destroy();
+            finalizar();
           },
           steps: visibles.map((p) => ({
             element: p.elemento,
@@ -169,13 +188,7 @@ export function GuiaProvider({ children }: { children: ReactNode }) {
           onHighlighted: () => {
             window.requestAnimationFrame(() => d.refresh());
           },
-          onDestroyed: () => {
-            actual.current = null;
-            setGuiaActiva(false);
-            // El recorrido baja por el menú: al terminar, vuelve arriba (logo y usuario).
-            if (opts.expandirMenu) document.querySelector("aside")?.scrollTo({ top: 0 });
-            if (marcarAlCerrar) opts.alTerminar();
-          },
+          onDestroyed: finalizar,
         });
         actual.current = {
           tab: opts.tab,
@@ -184,6 +197,7 @@ export function GuiaProvider({ children }: { children: ReactNode }) {
             marcarAlCerrar = marcarVista;
             cierrePedido = true;
             d.destroy();
+            finalizar();
           },
         };
         d.drive();
@@ -204,27 +218,31 @@ export function GuiaProvider({ children }: { children: ReactNode }) {
   }, [correr, marcar, nombre]);
 
   const iniciarGuiaPantalla = useCallback(() => {
-    const pasos = GUIAS_MODULO[tab];
-    if (!pasos || !pasos.some((p) => p.elemento && document.querySelector(p.elemento))) {
+    const guia = guiaDePantalla(tab, searchParams);
+    if (!guia || !guia.pasos.some((p) => p.elemento && document.querySelector(p.elemento))) {
       toast.info("Esta pantalla todavía no tiene guía. Podés ver el recorrido general.");
       return;
     }
-    correr(pasos, { tab, alTerminar: () => marcar(guiaModuloClave(tab)) });
-  }, [correr, marcar, tab]);
+    correr(guia.pasos, { tab, alTerminar: () => marcar(guia.clave) });
+  }, [correr, marcar, tab, searchParams]);
 
-  // Primera vez en un módulo: muestra su mini-guía (solo si ya pasó la bienvenida).
+  // Primera vez en una pantalla: muestra su mini-guía (solo si ya pasó la bienvenida).
   useEffect(() => {
     if (!vistas || !vistas.includes(GUIA_BIENVENIDA) || bienvenidaAbierta) return;
-    const pasos = GUIAS_MODULO[tab];
-    const clave = guiaModuloClave(tab);
-    if (!pasos || vistas.includes(clave)) return;
-    const t = window.setTimeout(() => {
-      if (actual.current) return;
-      // Solo si la pantalla ya muestra todo lo que la guía marca (p. ej. la sección correcta).
-      if (!pasos.every((p) => p.opcional || existe(p))) return;
-      correr(pasos, { tab, alTerminar: () => marcar(clave) });
-    }, 700);
-    return () => window.clearTimeout(t);
+    const guia = guiaDePantalla(tab, new URLSearchParams(ubicacion));
+    if (!guia || vistas.includes(guia.clave)) return;
+    let esperado = 0;
+    const t = window.setInterval(() => {
+      // Con un recorrido en curso o una ventana abierta, espera a que se cierren.
+      if (actual.current || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      esperado += REVISION_MS;
+      const listo = guia.pasos.every(
+        (p) => existe(p) || (p.opcional && esperado >= ESPERA_OPCIONALES_MS),
+      );
+      if (listo || esperado >= ESPERA_MAXIMA_MS) window.clearInterval(t);
+      if (listo) correr(guia.pasos, { tab, alTerminar: () => marcar(guia.clave) });
+    }, REVISION_MS);
+    return () => window.clearInterval(t);
   }, [tab, ubicacion, vistas, bienvenidaAbierta, correr, marcar]);
 
   const cerrarBienvenida = (empezar: boolean) => {

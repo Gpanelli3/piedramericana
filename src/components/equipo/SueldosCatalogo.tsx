@@ -106,7 +106,7 @@ export function SueldosCatalogo() {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-4" data-guia="resumen">
         <div className="rounded-lg border border-border bg-white px-4 py-3">
           <p className="text-xs text-muted-foreground">Nómina neta</p>
           <p className="mt-1 text-lg font-semibold tabular-nums">{formatPesos(kpis.neto)}</p>
@@ -132,7 +132,7 @@ export function SueldosCatalogo() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2">
           <Select value={String(mes)} onValueChange={(v) => setMes(Number(v))}>
-            <SelectTrigger className="h-9 w-40">
+            <SelectTrigger className="h-9 w-40" data-guia="sueldos-mes">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -163,13 +163,13 @@ export function SueldosCatalogo() {
           Configurá Supabase para liquidar sueldos.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]" data-guia="lista">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Empleado</TableHead>
                 <TableHead className="hidden md:table-cell text-right">Bruto</TableHead>
-                <TableHead className="hidden md:table-cell text-right">Desc.</TableHead>
+                <TableHead className="hidden md:table-cell text-right">Descuentos</TableHead>
                 <TableHead className="text-right">Neto</TableHead>
                 <TableHead className="text-right">Pagado</TableHead>
                 <TableHead className="text-right">Saldo</TableHead>

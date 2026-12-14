@@ -301,7 +301,7 @@ export async function agendarEntregas(opts: HorarioInput & {
     const e = await setEmpleadosEvento(id, opts.empleadoIds ?? []);
     if (e) return { data: ids, error: e };
   }
-  return { data: ids, error: null };
+  return { data: ids, error: await sincronizarFechaOt(validas.map((o) => o.id), h.fecha) };
 }
 
 /** Agenda la visita de medición y deja la fecha también en la medición. */
@@ -346,6 +346,18 @@ export async function agendarMedicion(opts: HorarioInput & {
   if (e) return { data: ins.data.id, error: e };
   const sync = await sincronizarFechaMedicion(opts.medicionId, h.fecha);
   return { data: ins.data.id, error: sync };
+}
+
+/** La entrega tiene una sola fecha: la agendada es también la de la OT (y la que usa Conciliación). */
+async function sincronizarFechaOt(otIds: string[], fecha: string | null): Promise<Error | null> {
+  const up = await supabase
+    .from("ordenes_trabajo")
+    .update({
+      fecha_programada: fecha ? `${fecha}T12:00:00.000Z` : null,
+      actualizado_en: new Date().toISOString(),
+    })
+    .in("id", otIds);
+  return up.error ? err(up.error) : null;
 }
 
 async function sincronizarFechaMedicion(medicionId: string, fecha: string | null): Promise<Error | null> {
@@ -419,6 +431,9 @@ export async function moverEvento(opts: HorarioInput & { eventoId: string }): Pr
   if (tipo === "medicion" && cur.data.medicion_id) {
     return { error: await sincronizarFechaMedicion(cur.data.medicion_id, h.fecha) };
   }
+  if (tipo === "entrega" && cur.data.ot_id) {
+    return { error: await sincronizarFechaOt([cur.data.ot_id], h.fecha) };
+  }
   return { error: null };
 }
 
@@ -463,7 +478,7 @@ export async function editarEvento(opts: {
   return { error: null };
 }
 
-/** Saca un evento de la agenda (la OT o la medición vuelve a la cola). */
+/** Saca un evento de la agenda (la OT o la medición vuelve a la cola, sin fecha). */
 export async function desagendarEvento(eventoId: string): Promise<{ error: Error | null }> {
   const cur = await getEvento(eventoId);
   if (cur.error || !cur.data) return { error: cur.error };
@@ -475,6 +490,9 @@ export async function desagendarEvento(eventoId: string): Promise<{ error: Error
   if (up.error) return { error: err(up.error) };
   if (cur.data.tipo === "medicion" && cur.data.medicion_id) {
     return { error: await sincronizarFechaMedicion(cur.data.medicion_id, null) };
+  }
+  if (cur.data.tipo === "entrega" && cur.data.ot_id) {
+    return { error: await sincronizarFechaOt([cur.data.ot_id], null) };
   }
   return { error: null };
 }

@@ -238,7 +238,10 @@ export function VistaReportes() {
             </section>
 
             <section>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div
+                className="mb-3 flex flex-wrap items-center justify-between gap-3"
+                data-guia="reportes-analisis"
+              >
                 <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight text-foreground">
                   <BarChart3 className="h-4 w-4 text-[#C47A3A]" aria-hidden />
                   Análisis del negocio: ventas y estado del pipeline

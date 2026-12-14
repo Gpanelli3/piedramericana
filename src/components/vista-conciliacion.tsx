@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Clock, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,12 +17,16 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { PIEZA_COLORS, PlanCorteCroquis } from "@/components/presupuesto/PlanCorteCroquis";
+import { descargarHojasCorte } from "@/components/produccion/descargarRotuloOt";
 import { useStock } from "@/contexts/StockContext";
 import { fetchConciliacionSemana } from "@/lib/conciliacion-api";
 import {
   aprobarCortesCompartidos,
+  cortarPorSeparado,
   deshacerAprobacionCorte,
+  listAprobacionesCortadas,
   listAprobacionesPendientes,
+  volverAJuntar,
   type AprobacionCorte,
 } from "@/lib/cortes-compartidos-api";
 import {
@@ -33,6 +37,7 @@ import {
   type CorteConciliado,
   type GrupoPiedra,
 } from "@/lib/conciliacion";
+import { hojaDeCorteConciliado } from "@/lib/hoja-corte";
 import { cn } from "@/lib/utils";
 
 function fmtM2(n: number): string {
@@ -128,11 +133,6 @@ function Corte({
             </li>
           ))}
         </ul>
-        {plancha.sobrantes.length > 0 ? (
-          <p className="text-xs text-muted-foreground tabular-nums">
-            Quedan para Stock: {plancha.sobrantes.map((s) => medida(s.largoCm, s.anchoCm)).join(", ")}
-          </p>
-        ) : null}
       </div>
     </div>
   );
@@ -142,50 +142,94 @@ function trabajosDe(g: GrupoPiedra): number {
   return g.ots.length + g.otsEsperandoMedidas.length + g.otsSinPiezas.length;
 }
 
-/** Aprobado y pendiente de cortar: dibujo y opción de deshacer. */
+/** Corte aprobado, pendiente o ya hecho: dibujo, hoja para el taller y opción de deshacer. */
 function BloqueAprobado({
   aprobacion,
+  cortado = false,
   onDeshacer,
 }: {
   aprobacion: AprobacionCorte;
-  onDeshacer: () => void;
+  cortado?: boolean;
+  onDeshacer?: () => void;
 }) {
+  const [bajando, setBajando] = useState(false);
+  const bajarHoja = async () => {
+    setBajando(true);
+    const res = await descargarHojasCorte(
+      aprobacion.cortes.map((c) => hojaDeCorteConciliado(c, aprobacion.piedraLabel)),
+    );
+    setBajando(false);
+    if (res.error) toast.error(res.error.message);
+    else toast.success("Hoja de corte descargada.");
+  };
   const otIds = [...new Set(aprobacion.cortes.flatMap((c) => c.otIds))];
   const colorDeOt = (otId: string) =>
     PIEZA_COLORS[Math.max(0, otIds.indexOf(otId)) % PIEZA_COLORS.length]!;
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+    <Collapsible
+      defaultOpen={!cortado}
+      className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+    >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
-        <span className="text-sm font-semibold text-foreground">{aprobacion.piedraLabel}</span>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {otIds.length} trabajo{otIds.length === 1 ? "" : "s"}
-        </span>
+        <CollapsibleTrigger asChild>
+          <button type="button" className="group flex min-w-0 flex-1 items-center gap-x-3 text-left">
+            <ChevronDown
+              className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground transition-transform group-data-[state=open]:rotate-0"
+              aria-hidden
+            />
+            <span className="text-sm font-semibold text-foreground">{aprobacion.piedraLabel}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {otIds.length} trabajo{otIds.length === 1 ? "" : "s"}
+              {cortado ? ` · ${aprobacion.cortes.map((c) => c.plancha.bulto).join(", ")}` : ""}
+            </span>
+          </button>
+        </CollapsibleTrigger>
         <span className="ml-auto flex items-center gap-2">
-          <Etiqueta tono="ok">Aprobado</Etiqueta>
-          {aprobacion.empezada ? null : (
+          <Etiqueta tono={cortado ? "neutro" : "ok"}>{cortado ? "Cortado" : "Aprobado"}</Etiqueta>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 text-xs"
+            disabled={bajando}
+            onClick={() => void bajarHoja()}
+            data-guia="conciliacion-hoja"
+          >
+            <Printer className="h-3.5 w-3.5" aria-hidden />
+            Hoja de corte
+          </Button>
+          {aprobacion.empezada || !onDeshacer ? null : (
             <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={onDeshacer}>
               Deshacer
             </Button>
           )}
         </span>
       </div>
-      {aprobacion.cortes.map((c, i) => (
-        <Corte key={c.plancha.chapaId} corte={c} numero={i + 1} colorDeOt={colorDeOt} entregaDeOt={() => ""} />
-      ))}
-    </section>
+      <CollapsibleContent>
+        {aprobacion.cortes.map((c, i) => (
+          <Corte key={c.plancha.chapaId} corte={c} numero={i + 1} colorDeOt={colorDeOt} entregaDeOt={() => ""} />
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
 function BloquePiedra({
   grupo,
   conFecha = false,
+  guardando,
   onAprobar,
+  onSeparar,
+  onJuntar,
 }: {
   grupo: GrupoPiedra;
   conFecha?: boolean;
+  guardando: boolean;
   onAprobar: (grupo: GrupoPiedra) => void;
+  onSeparar: (grupo: GrupoPiedra) => void;
+  onJuntar: (grupo: GrupoPiedra) => void;
 }) {
-  const [abierto, setAbierto] = useState(true);
+  const [abierto, setAbierto] = useState(!grupo.porSeparado);
   const colores = useMemo(() => {
     const m = new Map<string, string>();
     grupo.ots.forEach((o, i) => m.set(o.otId, PIEZA_COLORS[i % PIEZA_COLORS.length]!));
@@ -205,42 +249,70 @@ function BloquePiedra({
   const soloEsperando = grupo.ots.length === 0 && grupo.otsEsperandoMedidas.length > 0;
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+    <section
+      className="overflow-hidden rounded-xl border border-border bg-card shadow-sm"
+      data-guia="conciliacion-piedra"
+    >
       <Collapsible open={abierto} onOpenChange={setAbierto}>
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-muted/40"
-          >
-            <ChevronDown
-              className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", !abierto && "-rotate-90")}
-              aria-hidden
-            />
-            <span className="text-sm font-semibold text-foreground">{grupo.piedraLabel}</span>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {nTrabajos} trabajo{nTrabajos === 1 ? "" : "s"}
-              {grupo.m2Piezas > 0 ? ` · ${fmtM2(grupo.m2Piezas)} m²` : ""}
-            </span>
-            <span className="ml-auto flex flex-wrap gap-1.5">
-              {menosCortes ? (
-                <Etiqueta tono="ok">
-                  {grupo.cortes.length} corte{grupo.cortes.length === 1 ? "" : "s"} en vez de{" "}
-                  {grupo.cortesPorSeparado}
-                </Etiqueta>
-              ) : null}
-              {grupo.piezasSinCabida.length > 0 ? <Etiqueta tono="aviso">Falta piedra</Etiqueta> : null}
-              {soloEsperando ? <Etiqueta tono="neutro">Esperando medidas</Etiqueta> : null}
-            </span>
-          </button>
-        </CollapsibleTrigger>
+        <div className={cn("flex flex-wrap items-center", grupo.porSeparado && "bg-muted/40")}>
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-muted/40"
+            >
+              <ChevronDown
+                className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", !abierto && "-rotate-90")}
+                aria-hidden
+              />
+              <span className="text-sm font-semibold text-foreground">{grupo.piedraLabel}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {nTrabajos} trabajo{nTrabajos === 1 ? "" : "s"}
+                {grupo.m2Piezas > 0 ? ` · ${fmtM2(grupo.m2Piezas)} m²` : ""}
+              </span>
+              <span className="ml-auto flex flex-wrap gap-1.5">
+                {menosCortes ? (
+                  <Etiqueta tono="ok">
+                    {grupo.cortes.length} corte{grupo.cortes.length === 1 ? "" : "s"} en vez de{" "}
+                    {grupo.cortesPorSeparado}
+                  </Etiqueta>
+                ) : null}
+                {grupo.piezasSinCabida.length > 0 ? <Etiqueta tono="aviso">Falta piedra</Etiqueta> : null}
+                {soloEsperando ? <Etiqueta tono="neutro">Esperando medidas</Etiqueta> : null}
+                {grupo.porSeparado ? <Etiqueta tono="neutro">Por separado</Etiqueta> : null}
+              </span>
+            </button>
+          </CollapsibleTrigger>
+          {grupo.porSeparado ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mr-4 h-8 text-xs"
+              disabled={guardando}
+              onClick={() => onJuntar(grupo)}
+            >
+              Volver a juntar
+            </Button>
+          ) : null}
+        </div>
         <CollapsibleContent>
           {grupo.cortes.map((c, i) => (
             <Corte key={`${c.plancha.chapaId}-${i}`} corte={c} numero={i + 1} colorDeOt={colorDeOt} entregaDeOt={entregaDeOt} />
           ))}
 
           {sePuedeAprobar ? (
-            <div className="flex justify-end border-t border-border/60 px-4 py-3">
-              <Button type="button" size="sm" className="h-9" onClick={() => onAprobar(grupo)}>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 px-4 py-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9"
+                disabled={guardando}
+                onClick={() => onSeparar(grupo)}
+              >
+                Cortar por separado
+              </Button>
+              <Button type="button" size="sm" className="h-9" onClick={() => onAprobar(grupo)} data-guia="conciliacion-aprobar">
                 Aprobar y reservar
               </Button>
             </div>
@@ -322,6 +394,7 @@ export function VistaConciliacion() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [aprobaciones, setAprobaciones] = useState<AprobacionCorte[]>([]);
+  const [cortadas, setCortadas] = useState<AprobacionCorte[]>([]);
   const [porAprobar, setPorAprobar] = useState<GrupoPiedra | null>(null);
   const [porDeshacer, setPorDeshacer] = useState<AprobacionCorte | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -343,15 +416,28 @@ export function VistaConciliacion() {
     [reloadChapas],
   );
 
+  const separar = (g: GrupoPiedra) =>
+    void guardar(() => cortarPorSeparado(g), "Cada trabajo se corta con su plancha.");
+  const juntar = (g: GrupoPiedra) =>
+    void guardar(() => volverAJuntar(g), "Volvió la propuesta para cortarlos juntos.");
+  /** Al cambiar la decisión la tarjeta se arma de nuevo: contraída o abierta según corresponda. */
+  const claveDe = (g: GrupoPiedra) => `${g.piedraKey}${g.porSeparado ? "-separado" : ""}`;
+  const accionesPiedra = { guardando, onAprobar: setPorAprobar, onSeparar: separar, onJuntar: juntar };
+
   useEffect(() => {
     let cancel = false;
     setCargando(true);
     setError(null);
-    void Promise.all([fetchConciliacionSemana(lunes), listAprobacionesPendientes()]).then(([res, apr]) => {
+    void Promise.all([
+      fetchConciliacionSemana(lunes),
+      listAprobacionesPendientes(),
+      listAprobacionesCortadas(lunes),
+    ]).then(([res, apr, cor]) => {
       if (cancel) return;
       setCargando(false);
       setAprobaciones(apr.data);
-      if (res.error || apr.error) setError("No se pudieron cargar los trabajos de la semana.");
+      setCortadas(cor.data);
+      if (res.error || apr.error || cor.error) setError("No se pudieron cargar los trabajos de la semana.");
       setGrupos(res.data);
       setAtrasados(res.atrasados);
       setSinFecha(res.sinFecha);
@@ -374,7 +460,10 @@ export function VistaConciliacion() {
               <span className="ml-2 text-sm font-normal text-muted-foreground">Actualizando…</span>
             ) : null}
           </h1>
-          <div className="flex items-center gap-1 rounded-full border border-border bg-background p-0.5">
+          <div
+            className="flex items-center gap-1 rounded-full border border-border bg-background p-0.5"
+            data-guia="conciliacion-semana"
+          >
             <Button
               type="button"
               variant="ghost"
@@ -422,7 +511,7 @@ export function VistaConciliacion() {
           <>
             <h2 className="pt-3 text-sm font-semibold text-foreground first:pt-0">Atrasados</h2>
             {atrasados.map((g) => (
-              <BloquePiedra key={`atrasado-${g.piedraKey}`} grupo={g} conFecha onAprobar={setPorAprobar} />
+              <BloquePiedra key={`atrasado-${claveDe(g)}`} grupo={g} conFecha {...accionesPiedra} />
             ))}
           </>
         ) : null}
@@ -435,13 +524,21 @@ export function VistaConciliacion() {
           </div>
         ) : null}
         {grupos.map((g) => (
-          <BloquePiedra key={g.piedraKey} grupo={g} onAprobar={setPorAprobar} />
+          <BloquePiedra key={claveDe(g)} grupo={g} {...accionesPiedra} />
         ))}
         {sinFecha.length > 0 ? (
           <>
             <h2 className="pt-3 text-sm font-semibold text-foreground">Sin fecha de entrega</h2>
             {sinFecha.map((g) => (
-              <BloquePiedra key={`sin-fecha-${g.piedraKey}`} grupo={g} onAprobar={setPorAprobar} />
+              <BloquePiedra key={`sin-fecha-${claveDe(g)}`} grupo={g} {...accionesPiedra} />
+            ))}
+          </>
+        ) : null}
+        {cortadas.length > 0 ? (
+          <>
+            <h2 className="pt-3 text-sm font-semibold text-foreground">Cortados</h2>
+            {cortadas.map((a) => (
+              <BloqueAprobado key={`cortado-${a.aprobacionId}`} aprobacion={a} cortado />
             ))}
           </>
         ) : null}

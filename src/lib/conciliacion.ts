@@ -66,6 +66,8 @@ export type GrupoPiedra = {
   cortesPorSeparado: number;
   /** Juntar o cambiar planchas ahorra respecto de cortar cada OT con la suya. */
   ahorra: boolean;
+  /** Juntarlas ahorraba, pero se decidió cortar cada OT con su plancha. */
+  porSeparado: boolean;
   /** Planchas reservadas a estas OTs que la propuesta deja de usar. */
   seLiberan: PlanchaStock[];
   m2Piezas: number;
@@ -212,10 +214,12 @@ function conviene(a: Reparto, b: Reparto): boolean {
 /**
  * Arma la propuesta de una piedra: junta las piezas de todas las OTs medidas, sin importar
  * el cliente. Si juntarlas no ahorra nada, deja a cada OT con su plancha reservada.
+ * `separadas`: grupos de OTs que se decidió no juntar. Vale mientras no entre una OT nueva.
  */
 export function conciliarPiedra(
   ots: OtConciliacion[],
   stock: PlanchaStock[],
+  separadas: string[][] = [],
 ): GrupoPiedra {
   const primera = ots[0];
   const medidas = ots.filter((o) => o.medidasConfirmadas && o.piezas.length > 0);
@@ -253,6 +257,10 @@ export function conciliarPiedra(
     }
   }
 
+  const porSeparado =
+    elegido !== separado && separadas.some((ids) => medidas.every((o) => ids.includes(o.otId)));
+  if (porSeparado) elegido = separado;
+
   return {
     piedraKey: primera?.piedraKey ?? "",
     piedraLabel: primera?.piedraLabel ?? "",
@@ -271,6 +279,7 @@ export function conciliarPiedra(
     piezasSinCabida: elegido.sinCabida.map((p) => porKey.get(p.key)!),
     cortesPorSeparado: separado.planchas.length,
     ahorra: elegido !== separado,
+    porSeparado,
     seLiberan:
       elegido === separado
         ? []
@@ -318,6 +327,7 @@ export function conciliarSemana(
   ots: OtConciliacion[],
   stock: PlanchaStock[],
   usadas: Set<string> = new Set(),
+  separadas: string[][] = [],
 ): GrupoPiedra[] {
   const grupos = new Map<string, OtConciliacion[]>();
   for (const ot of ots) {
@@ -331,6 +341,7 @@ export function conciliarSemana(
       const grupo = conciliarPiedra(
         lista,
         stock.filter((p) => p.piedraKey === key && !usadas.has(p.id)),
+        separadas,
       );
       for (const c of grupo.cortes) usadas.add(c.plancha.chapaId);
       return grupo;

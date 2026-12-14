@@ -5,8 +5,11 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { HojaCorteDocumento } from "@/components/produccion/HojaCorteDocumento";
 import { RotuloOtDocumento } from "@/components/produccion/RotuloOtDocumento";
 import { leerRetornoOt } from "@/lib/retorno-ot-dialog";
+import type { HojaCorte } from "@/lib/hoja-corte";
+import { fetchHojasCorte } from "@/lib/hoja-corte-api";
 import { fetchRotuloOt, type RotuloOtDatos } from "@/lib/rotulo-ot-api";
 
 export function OtRotuloPrintPage() {
@@ -15,6 +18,7 @@ export function OtRotuloPrintPage() {
   const location = useLocation();
   const [cargando, setCargando] = useState(true);
   const [datos, setDatos] = useState<RotuloOtDatos | null>(null);
+  const [hojas, setHojas] = useState<HojaCorte[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -25,8 +29,10 @@ export function OtRotuloPrintPage() {
         setCargando(false);
         return;
       }
-      const res = await fetchRotuloOt(id);
+      const [res, corte] = await Promise.all([fetchRotuloOt(id), fetchHojasCorte(id)]);
       if (cancelled) return;
+      if (corte.error) toast.error(corte.error.message);
+      setHojas(corte.data);
       if (res.error || !res.data) {
         toast.error(res.error?.message ?? "No se pudo armar el rótulo.");
         setDatos(null);
@@ -76,8 +82,18 @@ export function OtRotuloPrintPage() {
         ) : !datos ? (
           <p className="text-sm text-muted-foreground">OT no disponible para imprimir.</p>
         ) : (
-          <div className="border border-neutral-200 bg-white p-4 shadow-sm sm:p-[10mm] print:border-0 print:p-0 print:shadow-none">
-            <RotuloOtDocumento datos={datos} />
+          <div className="space-y-6 print:space-y-0">
+            <div className="border border-neutral-200 bg-white p-4 shadow-sm sm:p-[10mm] print:border-0 print:p-0 print:shadow-none">
+              <RotuloOtDocumento datos={datos} />
+            </div>
+            {hojas.map((h) => (
+              <div
+                key={h.plancha.chapaId}
+                className="border border-neutral-200 bg-white p-4 shadow-sm sm:p-[10mm] print:break-before-page print:border-0 print:p-0 print:shadow-none"
+              >
+                <HojaCorteDocumento hoja={h} />
+              </div>
+            ))}
           </div>
         )}
       </div>

@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Layers } from "lucide-react";
+import { AlertTriangle, ChevronDown, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -14,6 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { COLOR_RESALTADO, medida } from "@/components/presupuesto/PlanCorteCroquis";
+import { HojaCorteCroquis } from "@/components/produccion/HojaCorteCroquis";
 import { OtBachaControl } from "@/components/produccion/OtBachaControl";
 import {
   listChapasDisponibles,
@@ -24,6 +27,8 @@ import {
   reservarChapasAOt,
   type ChapaInventarioRow,
 } from "@/lib/stock-ot-api";
+import type { HojaCorte } from "@/lib/hoja-corte";
+import { fetchHojasCorte } from "@/lib/hoja-corte-api";
 import { bajaPedazoBloqueadoYReponer } from "@/lib/produccion-api";
 import { useAuth } from "@/contexts/AuthContext";
 import { AvisoRetazoPiezas } from "@/components/stock/AvisoRetazoPiezas";
@@ -81,6 +86,7 @@ export function OtStockPanel({
   const { reloadChapas } = useStock();
   const [reservadas, setReservadas] = useState<ChapaInventarioRow[]>([]);
   const [usadas, setUsadas] = useState<ChapaInventarioRow[]>([]);
+  const [hojas, setHojas] = useState<HojaCorte[]>([]);
   const [loading, setLoading] = useState(false);
   const [reservarOpen, setReservarOpen] = useState(false);
   const [disponibles, setDisponibles] = useState<ChapaInventarioRow[]>([]);
@@ -95,15 +101,18 @@ export function OtStockPanel({
   const reload = useCallback(async () => {
     if (!isSupabaseConfigured) return;
     setLoading(true);
-    const [r, u, rot] = await Promise.all([
+    const [r, u, rot, corte] = await Promise.all([
       listChapasPorOt(otId, ["Reservada"]),
       listChapasPorOt(otId, ["Usada", "Baja"]),
       listChapasRoturaPorOt(otId),
+      fetchHojasCorte(otId),
     ]);
     if (r.error) toast.error(r.error.message);
     if (u.error) toast.error(u.error.message);
     if (rot.error) toast.error(rot.error.message);
+    if (corte.error) toast.error(corte.error.message);
     setReservadas(r.data);
+    setHojas(corte.data);
     setUsadas(u.data);
     setBloqueadas(rot.data);
     setLoading(false);
@@ -313,6 +322,62 @@ export function OtStockPanel({
           ))}
         </ul>
       )}
+
+      {loading
+        ? null
+        : hojas.map((h) => (
+            <Collapsible key={h.plancha.chapaId} className="rounded-md border border-border bg-card">
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="group flex w-full flex-wrap items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs hover:bg-muted/40"
+                >
+                  <ChevronDown
+                    className="h-3.5 w-3.5 shrink-0 -rotate-90 text-muted-foreground transition-transform group-data-[state=open]:rotate-0"
+                    aria-hidden
+                  />
+                  <span className="font-medium tabular-nums">
+                    Corte · {h.plancha.bulto} · {medida(h.plancha.largoCm, h.plancha.anchoCm)} cm
+                  </span>
+                  {h.compartida ? (
+                    <Badge
+                      variant="outline"
+                      className="ml-auto border-amber-200 bg-amber-50 text-[10px] text-amber-800"
+                    >
+                      Plancha compartida
+                    </Badge>
+                  ) : null}
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="space-y-2 px-2.5 pb-2.5">
+                <HojaCorteCroquis hoja={h} soloOtId={otId} className="mx-auto h-56 w-full" />
+                <ul className="space-y-0.5 text-xs">
+                  {h.piezas.map((p) => (
+                    <li
+                      key={p.key}
+                      className={cn(
+                        "flex items-center gap-2",
+                        h.compartida && (p.otId === otId ? "font-semibold" : "text-muted-foreground"),
+                      )}
+                    >
+                      {h.compartida ? (
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-sm bg-stone-300"
+                          style={p.otId === otId ? { background: COLOR_RESALTADO } : undefined}
+                          aria-hidden
+                        />
+                      ) : null}
+                      <span className="min-w-0 truncate">
+                        {p.numero} · {h.compartida ? `${p.cliente} · ${p.trabajo} · ` : ""}
+                        {p.label}
+                      </span>
+                      <span className="ml-auto shrink-0 tabular-nums">{medida(p.largoCm, p.anchoCm)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CollapsibleContent>
+            </Collapsible>
+          ))}
 
       <OtBachaControl
         otId={otId}

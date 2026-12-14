@@ -201,3 +201,34 @@ describe("conciliarSemana", () => {
     expect(grupos[1]!.cortes[0]!.plancha.bulto).toBe("MBC-1");
   });
 });
+
+describe("cortar por separado", () => {
+  const a = ot("a", "Ana", [["Mesada", 120, 60]]);
+  const b = ot("b", "Beto", [["Mesada", 120, 60]]);
+  const c = ot("c", "Caro", [["Mesada", 120, 60]]);
+  const stock = [
+    slab("A", 300, 180, false, "a"),
+    slab("B", 300, 180, false, "b"),
+    slab("C", 300, 180, false, "c"),
+  ];
+
+  it("cada OT queda con su plancha y no se ofrece aprobar", () => {
+    const g = conciliarPiedra([a, b], stock, [["a", "b"]]);
+    expect(g).toMatchObject({ porSeparado: true, ahorra: false, seLiberan: [] });
+    expect(g.cortes.map((x) => [x.plancha.chapaId, x.otIds])).toEqual([["A", ["a"]], ["B", ["b"]]]);
+  });
+
+  it("si entra otra OT de la misma piedra, vuelve a proponer juntarlas", () => {
+    const g = conciliarPiedra([a, b, c], stock, [["a", "b"]]);
+    expect(g).toMatchObject({ porSeparado: false, ahorra: true });
+    expect(g.cortes).toHaveLength(1);
+  });
+
+  it("si una ya se cortó, las que quedan siguen por separado", () => {
+    expect(conciliarPiedra([a, b], stock, [["a", "b", "c"]]).porSeparado).toBe(true);
+  });
+
+  it("no marca nada si juntarlas no ahorraba", () => {
+    expect(conciliarPiedra([a], stock, [["a", "b"]]).porSeparado).toBe(false);
+  });
+});

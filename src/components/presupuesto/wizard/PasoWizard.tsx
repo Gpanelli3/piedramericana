@@ -50,6 +50,7 @@ export function PasoWizard({
   return (
     <section
       ref={ref}
+      data-guia={`presupuesto-paso-${numero}`}
       className={cn(
         "scroll-mt-4 rounded-2xl border border-border bg-card transition-shadow duration-300",
         activo ? "shadow-md" : "shadow-sm",

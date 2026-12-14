@@ -24,23 +24,23 @@ export const guiaModuloClave = (tab: WorkspaceTab) => `modulo:${tab}`;
 export const DESCRIPCION_MODULOS: Partial<Record<WorkspaceTab, { titulo: string; texto: string }>> = {
   dashboard: {
     titulo: "Dashboard",
-    texto: "El resumen del día: ventas, trabajos en curso y lo que necesita tu atención.",
+    texto: "El resumen del día: trabajos en curso, próximas entregas y lo que necesita tu atención.",
   },
   planificacion: {
     titulo: "Planificación",
-    texto: "La agenda del taller: entregas, mediciones y tareas por día, por equipo o por mes.",
+    texto: "La agenda: entregas, mediciones y tareas, por día, por equipo o por mes.",
   },
   ventas: {
     titulo: "Presupuestos",
-    texto: "Armás las cotizaciones con piedras, bachas y mano de obra. Desde acá se aprueban y pasan a venta.",
+    texto: "Todas las cotizaciones. Cuando el cliente acepta, desde acá se aprueban y pasan a ser una venta.",
   },
   clientes: {
     titulo: "Clientes",
-    texto: "Los datos de cada cliente y todo su historial de presupuestos y trabajos.",
+    texto: "Los datos de cada cliente, sus presupuestos, sus ventas y su cuenta corriente.",
   },
   administracion: {
     titulo: "Ventas",
-    texto: "Caja y cuentas corrientes: lo cobrado, las señas y el saldo que falta cobrar de cada venta.",
+    texto: "Lo que ya está aprobado: cuánto se cobró y cuánto falta cobrar de cada venta.",
   },
   medicion: {
     titulo: "Medición",
@@ -48,19 +48,23 @@ export const DESCRIPCION_MODULOS: Partial<Record<WorkspaceTab, { titulo: string;
   },
   produccion: {
     titulo: "Órdenes de Trabajo",
-    texto: "Cada trabajo aprobado, paso a paso: corte, producción, instalación y entrega.",
+    texto: "Cada trabajo en el taller, paso a paso: corte, producción, instalación y entrega.",
+  },
+  conciliacion: {
+    titulo: "Conciliación",
+    texto: "Junta los trabajos que llevan la misma piedra para cortarlos en la misma plancha y desperdiciar menos.",
   },
   cantera: {
     titulo: "Cantera",
-    texto: "El stock de bloques y material en cantera.",
+    texto: "Los kilos de material que entran de cantera y lo que se procesa.",
   },
   stock: {
     titulo: "Stock",
-    texto: "Placas, productos, bachas, pedazos y listas de precio del taller.",
+    texto: "Todo el material del taller: placas, productos y bachas, con sus listas de precio.",
   },
   proveedores: {
     titulo: "Proveedores",
-    texto: "Tus proveedores y lo que les comprás.",
+    texto: "Los datos de cada proveedor, sus remitos y lo que se le pagó.",
   },
   comercio_exterior: {
     titulo: "Comercio exterior",
@@ -68,11 +72,11 @@ export const DESCRIPCION_MODULOS: Partial<Record<WorkspaceTab, { titulo: string;
   },
   finanzas: {
     titulo: "Finanzas",
-    texto: "Movimientos, disponibilidad, gastos fijos, comisiones y flujo de caja.",
+    texto: "La plata de la empresa: qué entró, qué salió y cuánto hay en cada caja.",
   },
   equipo: {
     titulo: "Equipo",
-    texto: "Tus empleados: fichas, sueldos quincenales, adelantos, incentivos y vacaciones.",
+    texto: "Tu gente: la ficha de cada empleado, sueldos, adelantos, incentivos y vacaciones.",
   },
   reportes: {
     titulo: "Reportes",
@@ -97,9 +101,20 @@ export function pasosRecorridoGeneral(nombre: string): PasoGuia[] {
       texto: "Te vamos a mostrar dónde está cada cosa. Podés avanzar con las flechas del teclado y salir cuando quieras.",
     },
     {
+      titulo: "Cómo avanza un trabajo",
+      texto:
+        "Armás el presupuesto y, cuando el cliente acepta, lo aprobás con la seña. De ahí pasa solo a Medición. Con las medidas confirmadas pasa a Órdenes de Trabajo, donde se corta, se produce, se instala y se entrega.",
+    },
+    {
+      elemento: '[data-guia="nuevo-presupuesto"]',
+      titulo: "Nuevo presupuesto",
+      texto: "Desde cualquier pantalla, este botón arranca una cotización nueva.",
+      lado: "right",
+    },
+    {
       elemento: '[data-guia="nav"]',
       titulo: "El menú",
-      texto: "Todos los módulos de la aplicación están acá. Pasando el mouse se despliega con los nombres.",
+      texto: "Acá están todas las pantallas que podés usar. Pasá el mouse por encima y se abre con los nombres.",
       lado: "right",
     },
     ...modulos,
@@ -112,12 +127,12 @@ export function pasosRecorridoGeneral(nombre: string): PasoGuia[] {
     {
       elemento: '[data-guia="ayuda"]',
       titulo: "Volver a ver la guía",
-      texto: "Si te olvidás de algo, desde acá repetís este recorrido o la guía de la pantalla en la que estés.",
+      texto: "Si te olvidás de algo, desde acá repetís este recorrido o la guía de la pantalla en la que estás.",
       lado: "right",
     },
     {
       titulo: "¡Listo!",
-      texto: "La primera vez que entres a cada módulo te vamos a mostrar sus botones principales, en pocos pasos.",
+      texto: "La primera vez que entres a cada pantalla te mostramos cómo se usa, en pocos pasos.",
     },
   ];
 }
@@ -135,111 +150,171 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
     {
       elemento: '[data-guia="dashboard-saludo"]',
       titulo: "Tu resumen",
-      texto: "Lo primero que ves al entrar: cómo viene el día.",
+      texto:
+        "Lo primero que ves al entrar: cómo viene el día.",
       lado: "bottom",
     },
     {
       elemento: '[data-guia="dashboard-accesos"]',
       titulo: "Accesos rápidos",
-      texto: "Lo que más se usa, a un click: nuevo presupuesto, presupuestos dormidos, cobros y stock.",
+      texto:
+        "Lo que más se usa, a un click: nuevo presupuesto, dormidos (los que el cliente todavía no confirmó), cobros y stock.",
       lado: "bottom",
     },
     {
       elemento: '[data-guia="dashboard-operacion"]',
       titulo: "Operación",
-      texto: "Los números que importan hoy. Tocando cada tarjeta vas directo a ese listado.",
+      texto:
+        "Los números que importan hoy. Si hay ventas sin seña, se marcan acá. Tocá una tarjeta para ver ese listado.",
       lado: "top",
+    },
+    {
+      elemento: '[data-guia="dashboard-entregas"]',
+      titulo: "Próximas entregas",
+      texto:
+        "Lo que hay que entregar en los próximos 7 días y en qué etapa está cada trabajo.",
+      lado: "top",
+      opcional: true,
     },
   ],
   planificacion: [
-    titulo("Planificación", "La agenda del taller: entregas, mediciones y tareas."),
+    titulo(
+      "Planificación",
+      "La agenda del taller. Las mediciones y las entregas aparecen solas cuando se aprueba un presupuesto con la seña.",
+    ),
     {
       elemento: '[aria-label="Qué mostrar"]',
       titulo: "Qué ver",
-      texto: "Filtrá para ver todo junto, solo entregas o solo mediciones.",
-      lado: "bottom",
-    },
-    {
-      elemento: '[data-guia="accion-principal"]',
-      titulo: "Nueva tarea",
-      texto: "Agendá cualquier tarea que no sea una entrega o una medición.",
+      texto:
+        "Mirá todo junto, o solo las entregas, las mediciones o las tareas.",
       lado: "bottom",
     },
     {
       elemento: '[aria-label="Vista"]',
-      titulo: "Días, Equipos o Mes",
-      texto: "Cambiá cómo se ve la agenda: por días, por equipo de trabajo o el mes completo.",
+      titulo: "Equipos, Días o Mes",
+      texto:
+        "Por persona, para repartir el trabajo; por días, con horarios; o el mes completo.",
       lado: "bottom",
     },
     {
       elemento: '[data-guia="planificacion-cola"]',
       titulo: "Por agendar",
-      texto: "Lo que todavía no tiene fecha. Arrastralo a un día para agendarlo.",
+      texto:
+        "Lo que todavía no tiene fecha. Arrastralo a un día para agendarlo. Si algo se posterga, arrastralo de vuelta acá.",
       lado: "right",
       opcional: true,
+    },
+    {
+      elemento: '[data-guia="planificacion-colores"]',
+      titulo: "Colores",
+      texto:
+        "El color dice cómo se entrega: retira en fábrica, con logística o con colocación. Si quedó una entrega vencida sin marcar, también se avisa acá.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="accion-principal"]',
+      titulo: "Nueva tarea",
+      texto:
+        "Para agendar cualquier otra cosa que no sea una entrega o una medición.",
+      lado: "bottom",
+    },
+    {
+      titulo: "Una sola fecha de entrega",
+      texto:
+        "Es la misma en toda la app. Si la cambiás acá, cambia también en la Orden de Trabajo y en Conciliación. Y al revés.",
     },
   ],
   ventas: [
     titulo(
       "Presupuestos",
-      "Todas tus cotizaciones. En el menú, dentro de Presupuestos, tenés Nuevo, Todos, Aprobados y Dormidos.",
+      "Todas tus cotizaciones. En el menú de la izquierda las separás en Todos, Aprobados y Dormidos: los que llevan 7 días sin confirmar.",
     ),
+    {
+      elemento: '[data-guia="nuevo-presupuesto"]',
+      titulo: "Nuevo presupuesto",
+      texto:
+        "Arrancá una cotización desde este botón. Te va llevando paso a paso.",
+      lado: "right",
+      opcional: true,
+    },
     {
       elemento: '[data-guia="buscar"]',
       titulo: "Buscar y filtrar",
-      texto: "Por número, cliente o teléfono. Al lado podés filtrar por vendedor, cliente o fecha, y ordenar.",
+      texto:
+        "Buscá por número, cliente o teléfono. Al lado podés filtrar y ordenar la lista.",
       lado: "bottom",
     },
     {
       elemento: '[data-guia="lista"]',
       titulo: "Cada presupuesto",
-      texto: "Tocando uno ves el resumen. Desde ahí lo editás, lo aprobás con la seña o lo rechazás.",
+      texto:
+        "Tocá uno para ver el resumen. Ahí tenés el PDF y los botones para editarlo, aprobarlo o rechazarlo.",
+      lado: "top",
+      opcional: true,
+    },
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Cuando el cliente acepta",
+      texto:
+        "Abrí el presupuesto y tocá Aprobar presupuesto. Cargás la seña y el trabajo sigue solo en Medición.",
       lado: "top",
       opcional: true,
     },
   ],
   clientes: [
-    titulo("Clientes", "Tu cartera de clientes."),
+    titulo(
+      "Clientes",
+      "Toda tu cartera de clientes en un solo lugar.",
+    ),
     {
       elemento: '[data-guia="buscar"]',
       titulo: "Buscar",
-      texto: "Por nombre, contacto o teléfono, con filtros por vendedor.",
+      texto:
+        "Por nombre, contacto o teléfono. Al lado podés filtrar y ordenar.",
       lado: "bottom",
     },
     {
       elemento: '[data-guia="accion-principal"]',
       titulo: "Nuevo cliente",
-      texto: "Cargás sus datos una vez y después lo elegís al presupuestar.",
+      texto:
+        "Cargás sus datos una sola vez y después lo elegís al presupuestar.",
       lado: "bottom",
     },
     {
       elemento: '[data-guia="lista"]',
       titulo: "La ficha del cliente",
-      texto: "Tocando uno ves sus datos y todo su historial.",
+      texto:
+        "Tocá un cliente para ver sus datos, su cuenta corriente, sus presupuestos y sus ventas.",
       lado: "top",
       opcional: true,
     },
   ],
   administracion: [
-    titulo("Ventas", "La caja y las cuentas corrientes de cada venta aprobada."),
+    titulo(
+      "Ventas",
+      "Los presupuestos aprobados, con lo cobrado y lo que falta cobrar de cada uno.",
+    ),
     {
-      elemento: '[data-guia="exportar"]',
-      titulo: "Exportar",
-      texto: "Bajá el listado en Excel o PDF, o imprimilo.",
-      lado: "bottom",
+      elemento: '[data-guia="lista"]',
+      titulo: "Registrar un cobro",
+      texto:
+        "Tocá una venta para ver sus pagos y cargar uno nuevo. El saldo se actualiza solo y la plata aparece en Finanzas.",
+      lado: "top",
+      opcional: true,
     },
     {
       elemento: '[data-guia="buscar"]',
       titulo: "Buscar",
-      texto: "Por obra, cliente o etapa, con filtros por vendedor y fecha.",
+      texto:
+        "Por obra, cliente o etapa. Al lado podés filtrar y ordenar.",
       lado: "bottom",
     },
     {
-      elemento: '[data-guia="lista"]',
-      titulo: "Cobros",
-      texto: "Cada venta con lo cobrado y lo que falta. Tocala para registrar un cobro.",
-      lado: "top",
-      opcional: true,
+      elemento: '[data-guia="exportar"]',
+      titulo: "Exportar",
+      texto:
+        "Bajá el listado en Excel o PDF, o imprimilo.",
+      lado: "bottom",
     },
   ],
   medicion: [
@@ -271,33 +346,113 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
     },
   ],
   produccion: [
-    titulo("Órdenes de Trabajo", "Cada trabajo aprobado y medido, desde el corte hasta la entrega."),
+    titulo(
+      "Órdenes de Trabajo",
+      "Todos los trabajos del taller, desde el corte hasta la entrega. Llegan solos cuando se confirman las medidas.",
+    ),
     {
       elemento: '[data-guia="produccion-etapas"]',
       titulo: "Etapas",
       texto:
-        "Cuántas órdenes hay en cada etapa. Tocá una pestaña para ver solo esas. También están en el menú, dentro de Órdenes de Trabajo.",
+        "Cuántos trabajos hay en cada etapa. Tocá una para ver solo esos. En Venta Retenida están los que quedaron frenados.",
       lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Abrir un trabajo",
+      texto:
+        "Tocá una fila y se despliegan los trabajos de esa venta. Tocá uno para ver su orden completa.",
+      lado: "top",
+      opcional: true,
+    },
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Adentro de la orden",
+      texto:
+        "Están las medidas y la plancha asignada, con el dibujo del corte, en Materiales y stock. Arriba descargás el Rótulo y el Plano para el taller.",
+      lado: "top",
+      opcional: true,
+    },
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Pasar de etapa",
+      texto:
+        "Cuando el taller termina, abrí la orden y tocá el botón amarillo de abajo: Pasar a… y, al final, Marcar entregada.",
+      lado: "top",
+      opcional: true,
+    },
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Cambiar la fecha de entrega",
+      texto:
+        "Se cambia con el lápiz, en el Resumen de la orden. La fecha nueva se ve también en Planificación y en Conciliación.",
+      lado: "top",
+      opcional: true,
+    },
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Si algo lo frena",
+      texto:
+        "En Estado y notas podés bloquear o pausar el trabajo, anotar el motivo y avisar si se rompió una pieza.",
+      lado: "top",
+      opcional: true,
+    },
+  ],
+  conciliacion: [
+    titulo(
+      "Conciliación",
+      "Junta los trabajos que llevan la misma piedra para cortarlos en la misma plancha. Es una ayuda: si no la usás, los trabajos avanzan igual desde Órdenes de Trabajo.",
+    ),
+    {
+      elemento: '[data-guia="conciliacion-semana"]',
+      titulo: "La semana",
+      texto:
+        "Con las flechas cambiás de semana. Cada trabajo aparece en la semana en que le toca al taller: 3 días antes de la entrega.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="conciliacion-piedra"]',
+      titulo: "Cada piedra",
+      texto:
+        "Los trabajos que usan esa piedra y el dibujo de cómo entran en la plancha. Cada color es un trabajo distinto.",
+      lado: "top",
+      opcional: true,
+    },
+    {
+      elemento: '[data-guia="conciliacion-aprobar"]',
+      titulo: "Aprobar y reservar",
+      texto:
+        "Aparece cuando conviene juntarlos. Al aprobar, la plancha queda reservada para esos trabajos. Si prefieren no juntarlos, tocá Cortar por separado y cada uno sigue con su plancha.",
+      lado: "top",
+      opcional: true,
+    },
+    {
+      elemento: '[data-guia="conciliacion-hoja"]',
+      titulo: "Hoja de corte",
+      texto:
+        "El dibujo con las medidas, listo para imprimir y llevar al taller. Cuando el corte está hecho, queda abajo, en Cortados.",
+      lado: "top",
+      opcional: true,
     },
   ],
   cantera: [
-    titulo("Cantera", "El material que entra de cantera y lo que se procesa."),
+    titulo("Cantera", "Los kilos de material que entran de cantera y lo que se procesa."),
     {
       elemento: '[data-guia="accion-principal"]',
       titulo: "Nuevo ingreso",
-      texto: "Registrá un lote que llega de cantera.",
+      texto: "Registrá cada lote que llega, con su material y sus kilos.",
       lado: "bottom",
     },
     {
       elemento: '[data-guia="cantera-procesar"]',
       titulo: "Procesar",
-      texto: "Descontá los kg que se consumen y elegí del listado los productos que salieron: adoquines, lajas, granzas…",
+      texto: "Cargá cuántos kilos usaste y qué productos salieron: adoquines, lajas, granzas… Los kilos se descuentan del lote y los productos se suman a Stock.",
       lado: "bottom",
     },
     {
       elemento: '[data-guia="cantera-kpis"]',
       titulo: "Totales",
-      texto: "Lo ingresado, lo procesado y lo que queda disponible.",
+      texto: "Cuánto entró, cuánto se procesó y cuánto queda.",
       lado: "bottom",
     },
   ],
@@ -306,7 +461,7 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
     {
       elemento: '[data-guia="accion-principal"]',
       titulo: "Ingreso por remito",
-      texto: "Cuando llegan placas, las cargás desde el remito del proveedor y se suman solas al stock.",
+      texto: "Cuando llegan placas, cargás el remito del proveedor con el precio y se suman al stock. Si el material es nuevo, lo creás ahí mismo con el +.",
       lado: "bottom",
       opcional: true,
     },
@@ -320,14 +475,14 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
     {
       elemento: '[data-guia="stock-mas"]',
       titulo: "Más opciones",
-      texto: "El historial de remitos cargados, los nombres de materiales y la carga de recortes que quedan de un corte.",
+      texto: "Los remitos ya cargados, los nombres de los materiales y la carga de recortes: los pedazos que sirven para otro trabajo.",
       lado: "bottom",
       opcional: true,
     },
     {
       elemento: '[role="tab"][aria-controls$="-content-placas"]',
       titulo: "Placas",
-      texto: "Las placas en stock agrupadas por material. Buscá un material y tocalo para ver cada placa con sus medidas.",
+      texto: "Cada material con sus placas enteras, sus retazos, los m² disponibles y reservados, y el precio de venta. Tocá uno para ver placa por placa.",
       lado: "bottom",
     },
     {
@@ -339,13 +494,13 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
     {
       elemento: '[role="tab"][aria-controls$="-content-bloqueados"]',
       titulo: "Pedazos bloqueados",
-      texto: "Placas o pedazos que se rompieron y quedaron apartados de un trabajo. Desde acá los reemplazás por otra placa.",
+      texto: "Lo que se rompió o salió fallado. Desde acá recortás la parte que sirve, o le das de baja y ponés otra en su lugar.",
       lado: "bottom",
     },
     {
       elemento: '[role="tab"][aria-controls$="-content-bachas"]',
       titulo: "Bachas",
-      texto: "El inventario de bachas: las del taller y las que trae cada cliente para su obra.",
+      texto: "Las bachas nuestras, que se pueden vender, y las que trae cada cliente para su obra. Las del cliente no se venden.",
       lado: "bottom",
     },
     {
@@ -362,7 +517,7 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
     },
   ],
   proveedores: [
-    titulo("Proveedores", "Tus proveedores de material y servicios."),
+    titulo("Proveedores", "Todos tus proveedores, nacionales y del exterior."),
     {
       elemento: '[data-guia="buscar"]',
       titulo: "Buscar",
@@ -378,7 +533,7 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
     {
       elemento: '[data-guia="lista"]',
       titulo: "Ficha del proveedor",
-      texto: "Tocando uno ves y editás sus datos.",
+      texto: "Tocá uno para ver sus datos, sus remitos y lo que se le pagó.",
       lado: "top",
       opcional: true,
     },
@@ -432,27 +587,74 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
     },
   ],
   finanzas: [
-    titulo("Finanzas", "La plata de la empresa."),
+    titulo(
+      "Finanzas",
+      "La plata de la empresa. Los cobros, los sueldos y los adelantos que cargás en otras pantallas llegan solos acá.",
+    ),
     {
-      elemento: '[data-guia="pestanas"]',
-      titulo: "Secciones",
+      elemento: '[role="tab"][aria-controls$="-content-resumen"]',
+      titulo: "Resumen",
       texto:
-        "Resumen, movimientos, cuentas con proveedores, disponibilidad, comisiones, flujo de caja y gastos fijos.",
+        "Cuánta plata hay, cómo viene el día, lo que falta cobrar, lo que falta pagar y los últimos movimientos.",
       lado: "bottom",
+    },
+    {
+      elemento: '[role="tab"][aria-controls$="-content-movimientos"]',
+      titulo: "Movimientos",
+      texto:
+        "Todo lo que entró y salió, uno por uno.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[role="tab"][aria-controls$="-content-proveedores_cc"]',
+      titulo: "Proveedores",
+      texto:
+        "Cuánto se le pagó a cada proveedor.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[role="tab"][aria-controls$="-content-disponibilidad"]',
+      titulo: "Disponibilidad",
+      texto:
+        "Cuánto hay en cada caja y cuenta, en pesos y en dólares.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[role="tab"][aria-controls$="-content-comisiones"]',
+      titulo: "Comisiones y Flujo de caja",
+      texto:
+        "Estas dos secciones todavía no están en uso.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="nav-finanzas"]',
+      titulo: "Gastos fijos",
+      texto:
+        "Alquiler, luz, impuestos… Están en el menú de la izquierda, dentro de Finanzas.",
+      lado: "right",
+      opcional: true,
     },
   ],
   reportes: [
     {
-      elemento: '[data-guia="buscar"]',
-      titulo: "Buscar",
-      texto: "Encontrá cualquier presupuesto u obra por número, obra o cliente.",
+      elemento: '[data-guia="reportes-resumen"]',
+      titulo: "Resumen de hoy",
+      texto:
+        "Lo cobrado en el mes, lo que falta cobrar, las entregas cercanas y el material desperdiciado. Se actualiza solo.",
       lado: "bottom",
     },
     {
-      elemento: '[data-guia="reportes-resumen"]',
-      titulo: "Reportes en vivo",
+      elemento: '[data-guia="reportes-analisis"]',
+      titulo: "Análisis del negocio",
       texto:
-        "Los números del negocio se actualizan solos. Más abajo: conversión, tiempos por etapa y materiales más usados.",
+        "Cuántos presupuestos se aprueban, cuánto tarda cada etapa y cuánto se vende en promedio. A la derecha elegís el período.",
+      lado: "top",
+    },
+    {
+      elemento: '[data-guia="buscar"]',
+      titulo: "Buscar",
+      texto:
+        "Encontrá un presupuesto o un trabajo por número, obra o cliente.",
       lado: "bottom",
     },
   ],
@@ -464,6 +666,14 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
       texto:
         "Cada persona que entra a la app. Tocando una elegís sus roles (vendedor, medidor, producción…), que definen qué módulos le aparecen, o la hacés administradora.",
       lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="usuario-nuevo"]',
+      titulo: "Nuevo usuario",
+      texto:
+        "Para que entre alguien más: cargás su nombre, su mail, una contraseña y sus roles. Si deja de trabajar con vos, desactivás su cuenta.",
+      lado: "left",
+      opcional: true,
     },
     {
       elemento: '[role="tab"][aria-controls$="-content-empresa"]',
@@ -479,30 +689,262 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
     },
   ],
   equipo: [
+    titulo(
+      "Equipo",
+      "Todo lo de tu gente.",
+    ),
     {
-      elemento: '[data-guia="modulo-titulo"]',
-      titulo: "Equipo",
-      texto: "Acá manejás todo lo de tu gente. En el menú, dentro de Equipo, están Empleados, Sueldos, Adelantos, Incentivos y No empleados.",
-      lado: "bottom",
-    },
-    {
-      elemento: '[data-guia="equipo-buscar"]',
-      titulo: "Buscar",
-      texto: "Encontrá a alguien por nombre, DNI o puesto.",
+      elemento: '[data-guia="pestanas"]',
+      titulo: "Secciones",
+      texto:
+        "Empleados, Sueldos, Adelantos, Incentivos y No empleados. La primera vez que entres a cada una te mostramos cómo se usa.",
       lado: "bottom",
     },
     {
       elemento: '[data-guia="equipo-nuevo"]',
       titulo: "Nuevo empleado",
-      texto: "Cargás sus datos y el sueldo base. Con eso, su sueldo de cada mes se arma solo.",
+      texto:
+        "Cargás sus datos y el sueldo base. Con eso, su sueldo de cada mes se arma solo.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="equipo-buscar"]',
+      titulo: "Buscar",
+      texto:
+        "Encontrá a alguien por nombre, DNI o puesto.",
       lado: "bottom",
     },
     {
       elemento: '[data-guia="equipo-tabla"]',
       titulo: "La ficha de cada empleado",
-      texto: "Tocando una fila abrís su ficha: adelantos, sueldos y pagos, vacaciones y documentos del legajo.",
+      texto:
+        "Tocá una fila para ver sus adelantos, sueldos y pagos, vacaciones y documentos.",
       lado: "top",
       opcional: true,
     },
   ],
 };
+
+/**
+ * Guías de las pantallas que viven adentro de un módulo (p. ej. Equipo → Sueldos).
+ * La clave es `<módulo>:<sección>`, con la sección como figura en la dirección.
+ */
+const GUIAS_SECCION: Record<string, PasoGuia[]> = {
+  "ventas:nuevo": [
+    {
+      elemento: '[data-guia="modulo-titulo"]',
+      titulo: "Nuevo presupuesto",
+      texto:
+        "Son cuatro pasos. Podés volver a cualquiera tocando su título.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="presupuesto-paso-1"]',
+      titulo: "1. Cliente",
+      texto:
+        "Elegí uno que ya esté cargado y se completan sus datos. Si es nuevo, lo creás desde acá.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="presupuesto-paso-2"]',
+      titulo: "2. Dirección de obra",
+      texto:
+        "Dónde se mide y se entrega el trabajo.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="presupuesto-paso-3"]',
+      titulo: "3. Artículos",
+      texto:
+        "La piedra y cada pieza con sus medidas. El precio se calcula solo y la app te muestra cómo entran las piezas en la plancha. Si hay un sobrante que sirve, te avisa.",
+      lado: "top",
+    },
+    {
+      elemento: '[data-guia="presupuesto-paso-4"]',
+      titulo: "4. Servicios",
+      texto:
+        "Medición, entrega y colocación, con sus fechas. Al aprobar con la seña, esas fechas aparecen solas en Planificación.",
+      lado: "top",
+    },
+    {
+      elemento: '[data-guia="presupuesto-total"]',
+      titulo: "El total",
+      texto:
+        "Se va sumando mientras cargás. Acá también ponés el descuento.",
+      lado: "left",
+    },
+    {
+      elemento: '[data-guia="presupuesto-acciones"]',
+      titulo: "Para terminar",
+      texto:
+        "Guardá un borrador para seguir después, compartilo con el cliente por WhatsApp o confirmalo si ya está listo.",
+      lado: "top",
+    },
+  ],
+  "equipo:sueldos": [
+    {
+      elemento: '[data-guia="resumen"]',
+      titulo: "Sueldos del mes",
+      texto:
+        "Cuánto hay que pagar, cuánto se pagó, cuánto se descontó y cuánto falta.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="sueldos-mes"]',
+      titulo: "Mes",
+      texto:
+        "El sueldo del mes en curso se arma solo. Desde acá podés mirar los meses anteriores.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Pagar un sueldo",
+      texto:
+        "Tocá un empleado para ver su detalle y registrar un pago. Podés pagarle en partes. Cada pago sale también en Finanzas.",
+      lado: "top",
+    },
+  ],
+  "equipo:adelantos": [
+    {
+      elemento: '[data-guia="accion-principal"]',
+      titulo: "Nuevo adelanto",
+      texto:
+        "Cargás a quién, cuánto y de qué caja sale la plata. Queda registrado también en Finanzas.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="resumen"]',
+      titulo: "Cómo se descuenta",
+      texto:
+        "Se descuenta solo del sueldo del mes. Si ese sueldo ya está pago, pasa al mes siguiente.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Los adelantos",
+      texto:
+        "Ves los pendientes de descontar. Con los filtros de arriba podés ver todos o los de una sola persona.",
+      lado: "top",
+      opcional: true,
+    },
+  ],
+  "equipo:incentivos": [
+    {
+      elemento: '[data-guia="accion-principal"]',
+      titulo: "Nuevo incentivo",
+      texto:
+        "Para cargar una comisión, un premio o un bono. Sale también en Finanzas, como sueldo.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Los incentivos",
+      texto:
+        "Todo lo que se pagó aparte del sueldo, con la fecha y a quién.",
+      lado: "top",
+      opcional: true,
+    },
+  ],
+  "equipo:prestadores": [
+    {
+      elemento: '[data-guia="accion-principal"]',
+      titulo: "Alta",
+      texto:
+        "Para cargar a quien trabaja con vos sin ser empleado: el contador, quien lleva las redes…",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="registrar-pago"]',
+      titulo: "Registrar pago",
+      texto:
+        "Elegís a quién y cuánto. El pago sale también en Finanzas.",
+      lado: "bottom",
+    },
+  ],
+  "finanzas:movimientos": [
+    {
+      elemento: '[data-guia="filtro-tipo"]',
+      titulo: "Qué ver",
+      texto:
+        "Todo junto, solo lo que entró, solo lo que salió o los pases entre cajas.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Cada movimiento",
+      texto:
+        "Tocá uno para ver el detalle. En Origen dice de dónde viene: una venta, un sueldo, un gasto…",
+      lado: "top",
+      opcional: true,
+    },
+    {
+      elemento: '[data-guia="exportar"]',
+      titulo: "Exportar",
+      texto:
+        "Bajá en una planilla los movimientos que estás viendo. Con Filtros, al lado, elegís las fechas y la cuenta.",
+      lado: "bottom",
+    },
+  ],
+  "finanzas:proveedores_cc": [
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Proveedores",
+      texto:
+        "Lo pagado a cada uno y cuándo fue el último pago. Tocá uno para ver el detalle. La carga de facturas de compra todavía no está en uso.",
+      lado: "top",
+    },
+  ],
+  "finanzas:disponibilidad": [
+    {
+      elemento: '[data-guia="transferir"]',
+      titulo: "Transferir",
+      texto:
+        "Para pasar plata de una caja a otra, por ejemplo cuando depositás efectivo en el banco.",
+      lado: "bottom",
+    },
+    {
+      elemento: '[data-guia="accion-principal"]',
+      titulo: "Nueva cuenta",
+      texto:
+        "Sumá otra caja, banco o tarjeta para llevar su saldo aparte.",
+      lado: "left",
+    },
+  ],
+  "finanzas:gastos_fijos": [
+    {
+      elemento: '[data-guia="accion-principal"]',
+      titulo: "Plantilla",
+      texto:
+        "Cargás una sola vez el gasto que se repite: alquiler, luz, impuestos…",
+      lado: "left",
+    },
+    {
+      elemento: '[data-guia="lista"]',
+      titulo: "Cargarlo cada mes",
+      texto:
+        "Cuando lo pagás, tocá Este mes en su fila y queda registrado en Finanzas.",
+      lado: "top",
+    },
+  ],
+};
+
+/** Guía que corresponde a lo que se está viendo: la de la sección, si tiene; si no, la del módulo. */
+export function guiaDePantalla(
+  tab: WorkspaceTab,
+  params: URLSearchParams,
+): { clave: string; pasos: PasoGuia[] } | null {
+  // Artículos se muestra dentro de Stock.
+  const modulo: WorkspaceTab = tab === "articulos" ? "stock" : tab;
+  const seccion =
+    modulo === "ventas"
+      ? params.get("pv")
+      : modulo === "equipo"
+        ? params.get("eq")
+        : modulo === "finanzas"
+          ? params.get("fn")
+          : null;
+  const id = `${modulo}:${seccion}`;
+  if (seccion && GUIAS_SECCION[id]) return { clave: `modulo:${id}`, pasos: GUIAS_SECCION[id] };
+  const pasos = GUIAS_MODULO[modulo];
+  return pasos ? { clave: guiaModuloClave(modulo), pasos } : null;
+}

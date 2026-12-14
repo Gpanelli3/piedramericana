@@ -336,7 +336,10 @@ export function VistaPlanificacion() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <div
+          className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+          data-guia="planificacion-colores"
+        >
           {TIPOS_ENTREGA.map((t) => (
             <span key={t.value} className="flex items-center gap-1.5">
               <span className={cn("h-2.5 w-2.5 rounded-sm", COLOR_TIPO_ENTREGA[t.value].punto)} aria-hidden />

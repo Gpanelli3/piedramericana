@@ -126,7 +126,7 @@ export function OtsGruposAccordion({
 
   return (
     <>
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]" data-guia="lista">
         <Table>
           <TableHeader>
             <TableRow>

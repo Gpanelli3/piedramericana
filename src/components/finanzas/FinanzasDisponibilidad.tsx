@@ -74,11 +74,11 @@ export function FinanzasDisponibilidad({
             <Download className="h-4 w-4" />
             Exportar
           </Button>
-          <Button type="button" size="sm" variant="outline" onClick={onTransferir}>
+          <Button type="button" size="sm" variant="outline" onClick={onTransferir} data-guia="transferir">
             <ArrowLeftRight className="h-4 w-4" />
             Transferir
           </Button>
-          <Button type="button" size="sm" onClick={onNuevaCuenta}>
+          <Button type="button" size="sm" onClick={onNuevaCuenta} data-guia="accion-principal">
             <Plus className="h-4 w-4" />
             Nueva cuenta
           </Button>

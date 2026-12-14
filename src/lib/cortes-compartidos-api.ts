@@ -1,8 +1,8 @@
 import type { Json } from "@/types/database";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import { armarAprobacion, type CorteConciliado, type GrupoPiedra } from "@/lib/conciliacion";
+import { armarAprobacion, sumarDias, type CorteConciliado, type GrupoPiedra } from "@/lib/conciliacion";
 
-/** Cortes aprobados juntos en Conciliación, todavía sin cortar. */
+/** Cortes aprobados juntos en Conciliación. */
 export type AprobacionCorte = {
   aprobacionId: string;
   piedraLabel: string;
@@ -39,6 +39,38 @@ export async function deshacerAprobacionCorte(
     p_aprobacion_id: aprobacionId,
     p_motivo: motivo,
   });
+  return { error: error ? new Error(error.message) : null };
+}
+
+/** Grupos de OTs que se decidió cortar cada una con su plancha. */
+export async function listOtsSeparadas(
+  otIds: string[],
+): Promise<{ data: string[][]; error: Error | null }> {
+  if (!isSupabaseConfigured || otIds.length === 0) return { data: [], error: null };
+  const { data, error } = await supabase
+    .from("cortes_separados")
+    .select("ot_ids")
+    .overlaps("ot_ids", otIds);
+  if (error) return { data: [], error: new Error(error.message) };
+  return { data: data.map((d) => d.ot_ids), error: null };
+}
+
+/** Deja de proponer juntar estas OTs. No toca reservas ni planchas. */
+export async function cortarPorSeparado(grupo: GrupoPiedra): Promise<{ error: Error | null }> {
+  if (!isSupabaseConfigured) return { error: new Error("Supabase no configurado.") };
+  const { error } = await supabase
+    .from("cortes_separados")
+    .insert({ ot_ids: grupo.ots.map((o) => o.otId) });
+  return { error: error ? new Error(error.message) : null };
+}
+
+/** Vuelve a proponer juntar estas OTs. */
+export async function volverAJuntar(grupo: GrupoPiedra): Promise<{ error: Error | null }> {
+  if (!isSupabaseConfigured) return { error: new Error("Supabase no configurado.") };
+  const { error } = await supabase
+    .from("cortes_separados")
+    .delete()
+    .contains("ot_ids", grupo.ots.map((o) => o.otId));
   return { error: error ? new Error(error.message) : null };
 }
 
@@ -98,6 +130,46 @@ export async function listCompartidosDeOts(
   };
 }
 
+type FilaCorte = { plancha: Json; piezas: Json };
+
+function corteDeFila(c: FilaCorte): CorteConciliado {
+  const piezas = c.piezas as unknown as CorteConciliado["piezas"];
+  return {
+    plancha: c.plancha as unknown as CorteConciliado["plancha"],
+    piezas,
+    otIds: [...new Set(piezas.map((p) => p.otId))],
+  };
+}
+
+/** Cortes de Conciliación ya hechos en la semana que empieza ese lunes. */
+export async function listAprobacionesCortadas(lunes: Date): Promise<{
+  data: AprobacionCorte[];
+  error: Error | null;
+}> {
+  if (!isSupabaseConfigured) return { data: [], error: null };
+  const { data, error } = await supabase
+    .from("cortes_compartidos")
+    .select("*")
+    .eq("estado", "cortado")
+    .gte("updated_at", lunes.toISOString())
+    .lt("updated_at", sumarDias(lunes, 7).toISOString())
+    .order("updated_at", { ascending: false });
+  if (error) return { data: [], error: new Error(error.message) };
+  const ids = [...new Set(data.map((c) => c.aprobacion_id))];
+  return {
+    data: ids.map((aprobacionId) => {
+      const filas = data.filter((c) => c.aprobacion_id === aprobacionId);
+      return {
+        aprobacionId,
+        piedraLabel: filas[0]!.material_label,
+        empezada: true,
+        cortes: filas.map(corteDeFila),
+      };
+    }),
+    error: null,
+  };
+}
+
 /** Aprobaciones con algún corte pendiente. */
 export async function listAprobacionesPendientes(): Promise<{
   data: AprobacionCorte[];
@@ -126,14 +198,7 @@ export async function listAprobacionesPendientes(): Promise<{
       empezada: filas.some((c) => c.estado === "cortado"),
       cortes: filas
         .filter((c) => c.estado === "aprobado")
-        .map((c) => {
-          const piezas = c.piezas as unknown as CorteConciliado["piezas"];
-          return {
-            plancha: c.plancha as unknown as CorteConciliado["plancha"],
-            piezas,
-            otIds: [...new Set(piezas.map((p) => p.otId))],
-          };
-        }),
+        .map(corteDeFila),
     };
   });
   return { data, error: null };

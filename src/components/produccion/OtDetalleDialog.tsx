@@ -1023,7 +1023,8 @@ export function OtDetalleDialog({
                 {!done && nextEtapa ? (
                   <Button
                     type="button"
-                    className="h-10 gap-1 bg-amber-700 px-5 text-white hover:bg-amber-800"
+                    variant="accent"
+                    className="h-10 gap-1 px-5"
                     disabled={!puedeMover || busy}
                     onClick={() => void onAvanzar()}
                   >
@@ -1033,7 +1034,8 @@ export function OtDetalleDialog({
                 ) : permitirEntregar && !done && etapa === "despacho" ? (
                   <Button
                     type="button"
-                    className="h-10 gap-1 bg-amber-700 px-5 text-white hover:bg-amber-800"
+                    variant="accent"
+                    className="h-10 gap-1 px-5"
                     disabled={!puedeMover || busy}
                     onClick={() => void onEntregar()}
                   >

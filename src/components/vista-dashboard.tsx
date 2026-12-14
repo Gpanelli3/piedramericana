@@ -216,7 +216,7 @@ export function VistaDashboard() {
               </div>
             </section>
 
-            <Card>
+            <Card data-guia="dashboard-entregas">
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
                   <CardTitle className="flex items-center gap-2 text-base font-semibold">
                     <CalendarClock className="h-4 w-4 text-muted-foreground" />

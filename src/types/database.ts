@@ -166,6 +166,12 @@ export interface Database {
         Update: { estado?: string; motivo_anulacion?: string | null };
         Relationships: [];
       };
+      cortes_separados: {
+        Row: { id: string; ot_ids: string[]; created_by: string | null; created_at: string };
+        Insert: { id?: string; ot_ids: string[]; created_by?: string | null; created_at?: string };
+        Update: { ot_ids?: string[] };
+        Relationships: [];
+      };
       cortes_compartidos_ots: {
         Row: {
           corte_id: string;

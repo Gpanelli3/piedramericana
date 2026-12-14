@@ -132,6 +132,7 @@ export function PrestadoresCatalogo() {
             type="button"
             variant="outline"
             className="h-9 gap-1.5"
+            data-guia="registrar-pago"
             disabled={prestadores.every((p) => !p.activo)}
             onClick={() => abrirPago(null)}
           >
@@ -141,6 +142,7 @@ export function PrestadoresCatalogo() {
           <Button
             type="button"
             className="h-9 gap-1.5"
+            data-guia="accion-principal"
             onClick={() => {
               setEditando(null);
               setFormAbierto(true);

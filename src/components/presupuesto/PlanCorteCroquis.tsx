@@ -10,19 +10,26 @@ export const PIEZA_COLORS = [
 ];
 
 /** Medida como la carga la gente: el lado mayor primero, sin decimales de más. */
-function medida(a: number, b: number): string {
+export function medida(a: number, b: number): string {
   const f = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 1 });
   return `${f(Math.max(a, b))}×${f(Math.min(a, b))}`;
 }
+
+/** Color del corte de la OT que se está mirando, en el dibujo y en su lista. */
+export const COLOR_RESALTADO = "var(--accent)";
 
 type Props = {
   plancha: PlanCortePlancha;
   className?: string;
   /** Color de cada pieza (por ejemplo, uno por trabajo). Si falta, va uno por pieza. */
   colorDePieza?: (key: string, index: number) => string;
+  /** Número para ubicar la pieza en una lista al lado del dibujo. */
+  numeroDePieza?: (key: string) => number | undefined;
+  /** Si está, solo estas piezas van en color fuerte y el resto del dibujo queda apagado. */
+  esResaltada?: (key: string) => boolean;
 };
 
-export function PlanCorteCroquis({ plancha, className, colorDePieza }: Props) {
+export function PlanCorteCroquis({ plancha, className, colorDePieza, numeroDePieza, esResaltada }: Props) {
   const w = Math.max(plancha.largoCm, 1);
   const h = Math.max(plancha.anchoCm, 1);
   const pad = 8;
@@ -45,7 +52,7 @@ export function PlanCorteCroquis({ plancha, className, colorDePieza }: Props) {
           <line x1="0" y1="0" x2="0" y2="12" stroke="#c4a35a" strokeWidth="4" opacity="0.55" />
         </pattern>
       </defs>
-      <rect x={0} y={0} width={w} height={h} fill="#f4efe6" stroke="#1a1a1a" strokeWidth={Math.max(w, h) / 180} />
+      <rect x={0} y={0} width={w} height={h} fill={esResaltada ? "#fafaf9" : "#f4efe6"} stroke="#1a1a1a" strokeWidth={Math.max(w, h) / 180} />
       {plancha.sobrantes.map((s, i) => {
         const fs = letra(s.largoCm, s.anchoCm);
         const entra = s.largoCm > fs * 4.5 && s.anchoCm > fs * 1.6;
@@ -56,8 +63,8 @@ export function PlanCorteCroquis({ plancha, className, colorDePieza }: Props) {
               y={s.yCm}
               width={s.largoCm}
               height={s.anchoCm}
-              fill={`url(#${patternId})`}
-              stroke="#a8843d"
+              fill={esResaltada ? "none" : `url(#${patternId})`}
+              stroke={esResaltada ? "#d6d3d1" : "#a8843d"}
               strokeWidth={lado / 400}
             />
             {entra ? (
@@ -66,8 +73,8 @@ export function PlanCorteCroquis({ plancha, className, colorDePieza }: Props) {
                 y={s.yCm + s.anchoCm / 2}
                 textAnchor="middle"
                 dominantBaseline="middle"
-                fill="#6b5320"
-                stroke="#f4efe6"
+                fill={esResaltada ? "#a8a29e" : "#6b5320"}
+                stroke={esResaltada ? "none" : "#f4efe6"}
                 strokeWidth={fs / 4}
                 paintOrder="stroke"
                 fontSize={fs}
@@ -78,28 +85,58 @@ export function PlanCorteCroquis({ plancha, className, colorDePieza }: Props) {
           </g>
         );
       })}
-      {plancha.piezas.map((p, i) => (
+      {plancha.piezas.map((p, i) => {
+        const resaltada = esResaltada?.(p.key) ?? false;
+        const apagada = esResaltada != null && !resaltada;
+        const colorTexto = apagada ? "#78716c" : resaltada ? "var(--accent-foreground)" : "white";
+        const relleno = resaltada
+          ? COLOR_RESALTADO
+          : apagada
+            ? "#e7e5e4"
+            : (colorDePieza?.(p.key, i) ?? PIEZA_COLORS[i % PIEZA_COLORS.length]);
+        return (
         <g key={p.key}>
           <rect
             x={p.xCm}
             y={p.yCm}
             width={p.largoCm}
             height={p.anchoCm}
-            fill={colorDePieza ? colorDePieza(p.key, i) : PIEZA_COLORS[i % PIEZA_COLORS.length]}
-            stroke="#0b0b0b"
+            fill={relleno}
+            stroke={apagada ? "#a8a29e" : "#0b0b0b"}
             strokeWidth={Math.max(w, h) / 350}
           />
           {(() => {
             const fs = letra(p.largoCm, p.anchoCm);
             const cx = p.xCm + p.largoCm / 2;
             const cy = p.yCm + p.anchoCm / 2;
-            if (p.largoCm < fs * 4 || p.anchoCm < fs * 1.4) return null;
+            const numero = numeroDePieza?.(p.key);
+            const pre = numero ? `${numero} · ` : "";
+            if (p.largoCm < fs * (numero ? 6 : 4) || p.anchoCm < fs * 1.4) {
+              // No entra la medida: al menos el número, al lado si la pieza es muy finita.
+              if (!numero) return null;
+              return (
+                <text
+                  x={cx}
+                  y={cy}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fill={colorTexto}
+                  stroke={esResaltada ? "none" : "#0b0b0b"}
+                  strokeWidth={fs / 5}
+                  paintOrder="stroke"
+                  fontSize={fs}
+                >
+                  {numero}
+                </text>
+              );
+            }
             const dosLineas = p.anchoCm > fs * 3;
             return (
-              <text textAnchor="middle" dominantBaseline="middle" fill="white" fontSize={fs}>
+              <text textAnchor="middle" dominantBaseline="middle" fill={colorTexto} fontSize={fs} fontWeight={resaltada ? 700 : undefined}>
                 {dosLineas ? (
                   <>
                     <tspan x={cx} y={cy - fs * 0.6}>
+                      {pre}
                       {p.label}
                     </tspan>
                     <tspan x={cx} y={cy + fs * 0.7} fontSize={fs * 0.8} opacity={0.85}>
@@ -108,6 +145,7 @@ export function PlanCorteCroquis({ plancha, className, colorDePieza }: Props) {
                   </>
                 ) : (
                   <tspan x={cx} y={cy}>
+                    {pre}
                     {medida(p.largoCm, p.anchoCm)}
                   </tspan>
                 )}
@@ -115,7 +153,8 @@ export function PlanCorteCroquis({ plancha, className, colorDePieza }: Props) {
             );
           })()}
         </g>
-      ))}
+        );
+      })}
       <rect
         x={pad / 20}
         y={pad / 20}

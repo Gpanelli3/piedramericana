@@ -1,7 +1,7 @@
 import type { ArticuloConPrecio } from "@/types/articulos";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { piezasDesdeOrden } from "@/lib/plan-corte";
-import { listCompartidosDeOts } from "@/lib/cortes-compartidos-api";
+import { listCompartidosDeOts, listOtsSeparadas } from "@/lib/cortes-compartidos-api";
 import { esChapaRetazo } from "@/lib/stock-api";
 import type { ChapaInventarioRow } from "@/lib/stock-ot-api";
 import {
@@ -75,6 +75,9 @@ export async function fetchConciliacionSemana(
     return esSemanaActual && (!fecha || otAtrasada(fecha, lunes));
   });
   if (ots.length === 0) return { ...vacio, error: null };
+
+  const separadas = await listOtsSeparadas(ots.map((o) => o.id));
+  if (separadas.error) return { ...vacio, error: separadas.error };
 
   // Presupuesto de cada venta (de ahí salen las piezas y la piedra).
   const ventaIds = [...new Set(ots.map((o) => o.venta_id).filter(Boolean))] as string[];
@@ -193,12 +196,18 @@ export async function fetchConciliacionSemana(
   // Las planchas se reparten por urgencia: lo atrasado, la semana y al final lo que no tiene fecha.
   const usadas = new Set<string>();
   const esAtrasada = (o: OtConciliacion) => otAtrasada(o.fechaEntrega, lunes);
-  const atrasados = conciliarSemana(otsConciliacion.filter(esAtrasada), stock, usadas);
+  const atrasados = conciliarSemana(otsConciliacion.filter(esAtrasada), stock, usadas, separadas.data);
   const data = conciliarSemana(
     otsConciliacion.filter((o) => o.fechaEntrega && !esAtrasada(o)),
     stock,
     usadas,
+    separadas.data,
   );
-  const sinFecha = conciliarSemana(otsConciliacion.filter((o) => !o.fechaEntrega), stock, usadas);
+  const sinFecha = conciliarSemana(
+    otsConciliacion.filter((o) => !o.fechaEntrega),
+    stock,
+    usadas,
+    separadas.data,
+  );
   return { data, atrasados, sinFecha, error: null };
 }

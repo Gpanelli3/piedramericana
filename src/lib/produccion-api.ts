@@ -550,6 +550,7 @@ export async function fetchEntregaAgendadaOt(
  * Guarda la entrega comprometida de toda la venta (la venta se entrega completa, una vez
  * terminada): aplica a todas sus OTs activas y las deja en Planificación ese día.
  * `horaDesde`: "HH:MM" las acomoda a esa hora, null las deja "sin hora", undefined no toca la hora.
+ * Sin fecha, salen del calendario y vuelven a "Por agendar".
  * Devuelve cuántas OTs se actualizaron.
  */
 export async function setFechaEntregaVenta(
@@ -600,7 +601,18 @@ export async function setFechaEntregaVenta(
       ots.map((o) => o.id),
     );
   if (e3) return { data: 0, error: new Error(e3.message) };
-  if (!value) return { data: ots.length, error: null };
+  if (!value) {
+    const { error: e4 } = await supabase
+      .from("planificacion_eventos")
+      .update({ estado: "cancelado", updated_at: new Date().toISOString() })
+      .eq("tipo", "entrega")
+      .eq("estado", "pendiente")
+      .in(
+        "ot_id",
+        ots.map((o) => o.id),
+      );
+    return { data: ots.length, error: e4 ? new Error(e4.message) : null };
+  }
 
   for (const o of ots) {
     if (o.estado === "done" || o.estado === "cancelled") continue;

@@ -80,7 +80,7 @@ export async function elementoComoPdfBlob(
 }
 
 export async function descargarElementoComoPdf(
-  elemento: HTMLElement,
+  elemento: HTMLElement | HTMLElement[],
   nombreArchivo: string,
 ): Promise<void> {
   const { blob, filename } = await elementoComoPdfBlob(elemento, nombreArchivo);

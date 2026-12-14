@@ -1761,7 +1761,7 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
     <div className="w-full max-w-none pb-44">
       <div className="flex w-full flex-col gap-6 pb-8">
         <header>
-          <h1 className="text-xl font-bold tracking-tight text-foreground">
+          <h1 className="text-xl font-bold tracking-tight text-foreground" data-guia="modulo-titulo">
             {editando && editNumero
               ? `Editando ${editNumero}`
               : numeroGuardado
@@ -1891,7 +1891,10 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
             </PasoWizard>
             <ObservacionesGenerales obsCabecera={obsCabecera} setObsCabecera={setObsCabecera} />
           </div>
-          <div className="order-2 md:order-none md:col-start-2 md:row-start-1 md:sticky md:top-4">
+          <div
+            className="order-2 md:order-none md:col-start-2 md:row-start-1 md:sticky md:top-4"
+            data-guia="presupuesto-total"
+          >
             {tarjetaResumen}
           </div>
         </div>
@@ -2018,7 +2021,7 @@ export function PresupuestoWizard(props: PresupuestoWizardProps = {}) {
               {formatMontoFooter(totalPresupuesto, monedaPresupuesto)}
             </strong>
           </div>
-          <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-2" data-guia="presupuesto-acciones">
             <Button
               type="button"
               size="sm"

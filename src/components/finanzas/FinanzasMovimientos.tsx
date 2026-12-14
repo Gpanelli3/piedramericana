@@ -131,7 +131,7 @@ export function FinanzasMovimientos({
       <FinanzasTarjetaPendiente onAcreditado={onAcreditado} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Tabs value={filtroTipo} onValueChange={(v) => setFiltroTipo(v as FiltroTipo)}>
-          <TabsList>
+          <TabsList data-guia="filtro-tipo">
             <TabsTrigger value="todos">Todos</TabsTrigger>
             <TabsTrigger value="ingresos">Ingresos</TabsTrigger>
             <TabsTrigger value="egresos">Egresos</TabsTrigger>
@@ -142,7 +142,7 @@ export function FinanzasMovimientos({
           <p className="text-sm text-muted-foreground">
             {filtrados.length} movimiento{filtrados.length === 1 ? "" : "s"}
           </p>
-          <Button type="button" size="sm" variant="outline" onClick={onExportar} disabled={filtrados.length === 0}>
+          <Button type="button" size="sm" variant="outline" onClick={onExportar} disabled={filtrados.length === 0} data-guia="exportar">
             <Download className="h-4 w-4" />
             Exportar
           </Button>
@@ -201,7 +201,7 @@ export function FinanzasMovimientos({
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]" data-guia="lista">
         <Table>
           <TableHeader>
             <TableRow>
