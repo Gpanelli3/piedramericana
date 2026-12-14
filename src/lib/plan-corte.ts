@@ -466,6 +466,42 @@ export function planificarCorte(opts: {
   };
 }
 
+/** Plan ya confirmado a partir de planchas con los cortes resueltos (Conciliación). */
+/** Replanifica una OT: conserva las planchas que ya tiene reservadas mientras entren todas las piezas. */
+export function replanificarCorte(
+  opts: Omit<Parameters<typeof planificarCorte>[0], "forzarChapaIds"> & { reservadaIds: string[] },
+): PlanCorte {
+  const { reservadaIds, ...resto } = opts;
+  const ids = new Set(reservadaIds);
+  const propias = opts.planchas.filter((p) => ids.has(p.id));
+  if (propias.length > 0) {
+    const plan = planificarCorte({ ...resto, planchas: propias });
+    if (plan.piezasSinCabida.length === 0) return plan;
+  }
+  return planificarCorte(resto);
+}
+
+export function planDesdePlanchas(planchas: PlanCortePlancha[], materialLabel: string): PlanCorte {
+  const m2Planchas = planchas.reduce((s, p) => s + m2De(p.largoCm, p.anchoCm), 0);
+  const m2Usado = planchas.reduce((s, p) => s + p.m2Usado, 0);
+  return {
+    version: PLAN_CORTE_VERSION,
+    fingerprint: "",
+    confirmado: true,
+    requiereConfirmacion: true,
+    materialId: null,
+    materialLabel,
+    discoCm: DISCO_CM_DEFAULT,
+    permiteRotar: true,
+    planchas,
+    piezasSinCabida: [],
+    m2TotalPiezas: round3(m2Usado),
+    m2TotalPlanchas: round3(m2Planchas),
+    m2TotalSobrante: round3(planchas.reduce((s, p) => s + p.m2Sobrante, 0)),
+    pctAprovechado: round3(m2Planchas > 0 ? (m2Usado / m2Planchas) * 100 : 0),
+  };
+}
+
 export type SobranteSugerido = {
   chapaId: string;
   bulto: string;
@@ -579,6 +615,13 @@ export function validarPlanParaSenia(ordenes: OrdenTrabajoWizard[]): string | nu
 export function chapaIdsDePlan(plan: PlanCorte | null | undefined): string[] {
   if (!plan) return [];
   return [...new Set(plan.planchas.map((p) => p.chapaId))];
+}
+
+/** El texto de la piedra trae la medida de la plancha del presupuesto; muestra la de la plancha que se va a cortar. */
+export function conMedidasDelPlan(label: string, plan: PlanCorte | null): string {
+  if (!plan || plan.planchas.length === 0) return label;
+  const medidas = plan.planchas.map((p) => `${p.largoCm}×${p.anchoCm}`).join(" + ");
+  return label.replace(/\d+(?:[.,]\d+)?×\d+(?:[.,]\d+)? cm$/, `${medidas} cm`);
 }
 
 export function normalizePlanCorte(raw: unknown): PlanCorte | null {

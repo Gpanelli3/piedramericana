@@ -8,6 +8,7 @@ import {
 import { fetchM2TriosPorPresupuestos, m2CambioSignificativo } from "@/lib/ot-medidas-api";
 import { formatMetraje, type M2Trio } from "@/lib/presupuesto-calculos";
 import { bloquearChapaPorRotura, crearPedazoBloqueadoDePieza, bajaChapaPorRotura, listChapasPorOt, reservarChapasAOt } from "@/lib/stock-ot-api";
+import { conMedidasDelPlan, normalizePlanCorte } from "@/lib/plan-corte";
 import { confirmarCorteDeOt, sincronizarPlanCorteOt } from "@/lib/plan-corte-stock";
 import { evaluarEnvioAProduccion } from "@/lib/medicion-api";
 import { motivoBloqueoEnvio } from "@/lib/medicion-reglas";
@@ -263,7 +264,10 @@ export async function enrichOts(
       presupuestoId: presupuesto?.id ?? venta?.presupuesto_id ?? null,
       presupuestoNumero: presupuesto?.numero ?? "—",
       cliente: presupuesto?.cliente?.trim() || "—",
-      materialLabel: materialDesdeOrden(presupuesto, ordenKey, labels.materialLabel),
+      materialLabel: conMedidasDelPlan(
+        materialDesdeOrden(presupuesto, ordenKey, labels.materialLabel),
+        normalizePlanCorte(orden.plan_corte),
+      ),
       m2Display,
       m2Venta: trio.venta,
       m2Obra: trio.obra,

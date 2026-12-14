@@ -1,16 +1,32 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { PIEZA_COLORS, PlanCorteCroquis } from "@/components/presupuesto/PlanCorteCroquis";
+import { useStock } from "@/contexts/StockContext";
 import { fetchConciliacionSemana } from "@/lib/conciliacion-api";
 import {
+  aprobarCortesCompartidos,
+  deshacerAprobacionCorte,
+  listAprobacionesPendientes,
+  type AprobacionCorte,
+} from "@/lib/cortes-compartidos-api";
+import {
+  armarAprobacion,
   DIAS_TALLER_ANTES,
   lunesDeSemana,
   sumarDias,
@@ -36,6 +52,13 @@ function rangoSemana(lunes: Date): string {
     : `${lunes.getDate()} de ${mes(lunes)} al ${viernes.getDate()} de ${mes(viernes)}`;
 }
 
+/** " · entrega 25/11" */
+function fmtEntrega(fecha: string | null): string {
+  if (!fecha) return "";
+  const [, m, d] = fecha.split("-");
+  return ` · entrega ${d}/${m}`;
+}
+
 function Etiqueta({ children, tono }: { children: React.ReactNode; tono: "ok" | "aviso" | "neutro" }) {
   return (
     <span
@@ -55,10 +78,12 @@ function Corte({
   corte,
   numero,
   colorDeOt,
+  entregaDeOt,
 }: {
   corte: CorteConciliado;
   numero: number;
   colorDeOt: (otId: string) => string;
+  entregaDeOt: (otId: string) => string;
 }) {
   const { plancha } = corte;
   const otDePieza = new Map(corte.piezas.map((p) => [p.key, p.otId]));
@@ -95,7 +120,10 @@ function Corte({
               />
               <span className="min-w-0 truncate">
                 {p.cliente} · {p.tituloOt} · {p.label}{" "}
-                <span className="tabular-nums text-muted-foreground">{medida(p.largoCm, p.anchoCm)}</span>
+                <span className="tabular-nums text-muted-foreground">
+                  {medida(p.largoCm, p.anchoCm)}
+                  {entregaDeOt(p.otId)}
+                </span>
               </span>
             </li>
           ))}
@@ -110,7 +138,53 @@ function Corte({
   );
 }
 
-function BloquePiedra({ grupo }: { grupo: GrupoPiedra }) {
+function trabajosDe(g: GrupoPiedra): number {
+  return g.ots.length + g.otsEsperandoMedidas.length + g.otsSinPiezas.length;
+}
+
+/** Aprobado y pendiente de cortar: dibujo y opción de deshacer. */
+function BloqueAprobado({
+  aprobacion,
+  onDeshacer,
+}: {
+  aprobacion: AprobacionCorte;
+  onDeshacer: () => void;
+}) {
+  const otIds = [...new Set(aprobacion.cortes.flatMap((c) => c.otIds))];
+  const colorDeOt = (otId: string) =>
+    PIEZA_COLORS[Math.max(0, otIds.indexOf(otId)) % PIEZA_COLORS.length]!;
+  return (
+    <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+        <span className="text-sm font-semibold text-foreground">{aprobacion.piedraLabel}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {otIds.length} trabajo{otIds.length === 1 ? "" : "s"}
+        </span>
+        <span className="ml-auto flex items-center gap-2">
+          <Etiqueta tono="ok">Aprobado</Etiqueta>
+          {aprobacion.empezada ? null : (
+            <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={onDeshacer}>
+              Deshacer
+            </Button>
+          )}
+        </span>
+      </div>
+      {aprobacion.cortes.map((c, i) => (
+        <Corte key={c.plancha.chapaId} corte={c} numero={i + 1} colorDeOt={colorDeOt} entregaDeOt={() => ""} />
+      ))}
+    </section>
+  );
+}
+
+function BloquePiedra({
+  grupo,
+  conFecha = false,
+  onAprobar,
+}: {
+  grupo: GrupoPiedra;
+  conFecha?: boolean;
+  onAprobar: (grupo: GrupoPiedra) => void;
+}) {
   const [abierto, setAbierto] = useState(true);
   const colores = useMemo(() => {
     const m = new Map<string, string>();
@@ -119,8 +193,15 @@ function BloquePiedra({ grupo }: { grupo: GrupoPiedra }) {
   }, [grupo.ots]);
   const colorDeOt = (otId: string) => colores.get(otId) ?? PIEZA_COLORS[0]!;
 
-  const nTrabajos = grupo.ots.length + grupo.otsEsperandoMedidas.length;
-  const ahorra = grupo.cortes.length > 0 && grupo.cortes.length < grupo.cortesPorSeparado;
+  const entregaDeOt = (otId: string) => {
+    const ot = conFecha ? grupo.ots.find((o) => o.otId === otId) : null;
+    return ot ? fmtEntrega(ot.fechaEntrega) : "";
+  };
+
+  const nTrabajos = trabajosDe(grupo);
+  const menosCortes = grupo.cortes.length > 0 && grupo.cortes.length < grupo.cortesPorSeparado;
+  // Solo se aprueba si ahorra y entra todo; si no, cada OT sigue con su plancha.
+  const sePuedeAprobar = grupo.ahorra && grupo.piezasSinCabida.length === 0;
   const soloEsperando = grupo.ots.length === 0 && grupo.otsEsperandoMedidas.length > 0;
 
   return (
@@ -141,7 +222,7 @@ function BloquePiedra({ grupo }: { grupo: GrupoPiedra }) {
               {grupo.m2Piezas > 0 ? ` · ${fmtM2(grupo.m2Piezas)} m²` : ""}
             </span>
             <span className="ml-auto flex flex-wrap gap-1.5">
-              {ahorra ? (
+              {menosCortes ? (
                 <Etiqueta tono="ok">
                   {grupo.cortes.length} corte{grupo.cortes.length === 1 ? "" : "s"} en vez de{" "}
                   {grupo.cortesPorSeparado}
@@ -154,8 +235,16 @@ function BloquePiedra({ grupo }: { grupo: GrupoPiedra }) {
         </CollapsibleTrigger>
         <CollapsibleContent>
           {grupo.cortes.map((c, i) => (
-            <Corte key={`${c.plancha.chapaId}-${i}`} corte={c} numero={i + 1} colorDeOt={colorDeOt} />
+            <Corte key={`${c.plancha.chapaId}-${i}`} corte={c} numero={i + 1} colorDeOt={colorDeOt} entregaDeOt={entregaDeOt} />
           ))}
+
+          {sePuedeAprobar ? (
+            <div className="flex justify-end border-t border-border/60 px-4 py-3">
+              <Button type="button" size="sm" className="h-9" onClick={() => onAprobar(grupo)}>
+                Aprobar y reservar
+              </Button>
+            </div>
+          ) : null}
 
           {grupo.piezasSinCabida.length > 0 ? (
             <div className="flex gap-2 border-t border-amber-200/70 bg-amber-50/60 px-4 py-3 text-sm text-amber-900">
@@ -166,7 +255,10 @@ function BloquePiedra({ grupo }: { grupo: GrupoPiedra }) {
                   {grupo.piezasSinCabida.map((p, i) => (
                     <li key={i}>
                       {p.cliente} · {p.tituloOt} · {p.label}{" "}
-                      <span className="tabular-nums">{medida(p.largoCm, p.anchoCm)}</span>
+                      <span className="tabular-nums">
+                        {medida(p.largoCm, p.anchoCm)}
+                        {entregaDeOt(p.otId)}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -174,46 +266,102 @@ function BloquePiedra({ grupo }: { grupo: GrupoPiedra }) {
             </div>
           ) : null}
 
-          {grupo.otsEsperandoMedidas.length > 0 ? (
-            <div className="border-t border-border/60 bg-muted/20 px-4 py-3">
-              <p className="text-xs font-medium text-muted-foreground">Esperando medidas</p>
-              <ul className="mt-1 space-y-0.5 text-xs text-foreground">
-                {grupo.otsEsperandoMedidas.map((o) => (
-                  <li key={o.otId}>
-                    {o.cliente} · {o.titulo}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          {[
+            { titulo: "Esperando medidas", ots: grupo.otsEsperandoMedidas },
+            { titulo: "Sin piezas con largo y ancho", ots: grupo.otsSinPiezas },
+          ]
+            .filter((l) => l.ots.length > 0)
+            .map((l) => (
+              <div key={l.titulo} className="border-t border-border/60 bg-muted/20 px-4 py-3">
+                <p className="text-xs font-medium text-muted-foreground">{l.titulo}</p>
+                <ul className="mt-1 space-y-0.5 text-xs text-foreground">
+                  {l.ots.map((o) => (
+                    <li key={o.otId}>
+                      {o.cliente} · {o.titulo}
+                      {conFecha ? fmtEntrega(o.fechaEntrega) : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
         </CollapsibleContent>
       </Collapsible>
     </section>
   );
 }
 
+function ResumenAprobacion({ grupo }: { grupo: GrupoPiedra }) {
+  const { cortes, liberar } = armarAprobacion(grupo);
+  const lineas = [
+    { titulo: "Se reserva", planchas: cortes.map((c) => c.plancha) },
+    { titulo: "Vuelve a estar disponible", planchas: liberar },
+  ].filter((l) => l.planchas.length > 0);
+  return (
+    <div className="space-y-3 text-sm text-foreground">
+      {lineas.map((l) => (
+        <div key={l.titulo}>
+          <p className="text-xs font-medium text-muted-foreground">{l.titulo}</p>
+          <ul className="mt-1 space-y-0.5 tabular-nums">
+            {l.planchas.map((p) => (
+              <li key={p.bulto}>
+                {p.bulto} · {p.largoCm}×{p.anchoCm} cm
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function VistaConciliacion() {
   const [lunes, setLunes] = useState(() => lunesDeSemana(new Date()));
   const [grupos, setGrupos] = useState<GrupoPiedra[]>([]);
+  const [atrasados, setAtrasados] = useState<GrupoPiedra[]>([]);
+  const [sinFecha, setSinFecha] = useState<GrupoPiedra[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [aprobaciones, setAprobaciones] = useState<AprobacionCorte[]>([]);
+  const [porAprobar, setPorAprobar] = useState<GrupoPiedra | null>(null);
+  const [porDeshacer, setPorDeshacer] = useState<AprobacionCorte | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [version, setVersion] = useState(0);
+  const { reloadChapas } = useStock();
+
+  const guardar = useCallback(
+    async (accion: () => Promise<{ error: Error | null }>, listo: string) => {
+      setGuardando(true);
+      const res = await accion();
+      setGuardando(false);
+      setPorAprobar(null);
+      setPorDeshacer(null);
+      if (res.error) toast.error(res.error.message);
+      else toast.success(listo);
+      setVersion((v) => v + 1);
+      await reloadChapas();
+    },
+    [reloadChapas],
+  );
 
   useEffect(() => {
     let cancel = false;
     setCargando(true);
     setError(null);
-    void fetchConciliacionSemana(lunes).then((res) => {
+    void Promise.all([fetchConciliacionSemana(lunes), listAprobacionesPendientes()]).then(([res, apr]) => {
       if (cancel) return;
       setCargando(false);
-      if (res.error) setError("No se pudieron cargar los trabajos de la semana.");
+      setAprobaciones(apr.data);
+      if (res.error || apr.error) setError("No se pudieron cargar los trabajos de la semana.");
       setGrupos(res.data);
+      setAtrasados(res.atrasados);
+      setSinFecha(res.sinFecha);
     });
     return () => {
       cancel = true;
     };
-  }, [lunes]);
+  }, [lunes, version]);
 
-  const totalTrabajos = grupos.reduce((s, g) => s + g.ots.length + g.otsEsperandoMedidas.length, 0);
+  const totalTrabajos = grupos.reduce((s, g) => s + trabajosDe(g), 0);
   const totalM2 = grupos.reduce((s, g) => s + g.m2Piezas, 0);
 
   return (
@@ -262,15 +410,93 @@ export function VistaConciliacion() {
 
       <main className="space-y-3 p-4 sm:p-6">
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
+        {aprobaciones.length > 0 ? (
+          <>
+            <h2 className="text-sm font-semibold text-foreground">Aprobados, sin cortar</h2>
+            {aprobaciones.map((a) => (
+              <BloqueAprobado key={a.aprobacionId} aprobacion={a} onDeshacer={() => setPorDeshacer(a)} />
+            ))}
+          </>
+        ) : null}
+        {atrasados.length > 0 ? (
+          <>
+            <h2 className="pt-3 text-sm font-semibold text-foreground first:pt-0">Atrasados</h2>
+            {atrasados.map((g) => (
+              <BloquePiedra key={`atrasado-${g.piedraKey}`} grupo={g} conFecha onAprobar={setPorAprobar} />
+            ))}
+          </>
+        ) : null}
+        {atrasados.length > 0 || aprobaciones.length > 0 ? (
+          <h2 className="pt-3 text-sm font-semibold text-foreground">Semana del {rangoSemana(lunes)}</h2>
+        ) : null}
         {!cargando && !error && grupos.length === 0 ? (
           <div className="rounded-xl border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
             No hay trabajos para el taller en esta semana.
           </div>
         ) : null}
         {grupos.map((g) => (
-          <BloquePiedra key={g.piedraKey} grupo={g} />
+          <BloquePiedra key={g.piedraKey} grupo={g} onAprobar={setPorAprobar} />
         ))}
+        {sinFecha.length > 0 ? (
+          <>
+            <h2 className="pt-3 text-sm font-semibold text-foreground">Sin fecha de entrega</h2>
+            {sinFecha.map((g) => (
+              <BloquePiedra key={`sin-fecha-${g.piedraKey}`} grupo={g} onAprobar={setPorAprobar} />
+            ))}
+          </>
+        ) : null}
       </main>
+
+      <Dialog open={porAprobar != null} onOpenChange={(o) => !o && !guardando && setPorAprobar(null)}>
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>Aprobar y reservar</DialogTitle>
+          </DialogHeader>
+          {porAprobar ? <ResumenAprobacion grupo={porAprobar} /> : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={guardando} onClick={() => setPorAprobar(null)}>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={guardando}
+              onClick={() => {
+                const g = porAprobar;
+                if (g) void guardar(() => aprobarCortesCompartidos(g), "Corte aprobado. La plancha quedó reservada.");
+              }}
+            >
+              {guardando ? "Guardando…" : "Aprobar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={porDeshacer != null} onOpenChange={(o) => !o && !guardando && setPorDeshacer(null)}>
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>Deshacer corte aprobado</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-foreground">
+            Se libera {porDeshacer?.cortes.map((c) => c.plancha.bulto).join(", ")} y cada orden recupera la
+            plancha que tenía, si sigue disponible.
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={guardando} onClick={() => setPorDeshacer(null)}>
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              disabled={guardando}
+              onClick={() => {
+                const a = porDeshacer;
+                if (a) void guardar(() => deshacerAprobacionCorte(a.aprobacionId), "Corte deshecho.");
+              }}
+            >
+              {guardando ? "Guardando…" : "Deshacer"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

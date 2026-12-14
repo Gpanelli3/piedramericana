@@ -837,6 +837,7 @@ export function OtDetalleDialog({
               <div className="px-5 py-3">
                 <OtStockPanel
                   otId={item.orden.id}
+                  etapa={etapa}
                   materialHint={item.materialLabel}
                   piezas={piezasOt}
                   requiereReservaStock={Boolean(item.orden.requiere_reserva_stock)}

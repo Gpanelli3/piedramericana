@@ -5,10 +5,16 @@ import {
   chapaIdsDePlan,
   normalizePlanCorte,
   piezasDesdeOrden,
-  planificarCorte,
+  replanificarCorte,
   type PlanCorte,
   type PlanchaCandidata,
 } from "@/lib/plan-corte";
+import {
+  cortarCompartidosDeOt,
+  deshacerAprobacionCorte,
+  listCompartidosDeOts,
+} from "@/lib/cortes-compartidos-api";
+import { mismasMedidas } from "@/lib/conciliacion";
 import { esChapaRetazo } from "@/lib/stock-api";
 import {
   liberarChapasDeOt,
@@ -174,6 +180,9 @@ export async function aplicarPlanEnSenia(opts: {
   const ids = chapaIdsDePlan(opts.plan);
   const chapaIds = ids.length > 0 ? ids : opts.chapaFallbackId ? [opts.chapaFallbackId] : [];
   if (chapaIds.length === 0) return { error: null, pendientes: false };
+  const compartidos = await listCompartidosDeOts([opts.otId]);
+  if (compartidos.error) return { error: compartidos.error, pendientes: false };
+  if (compartidos.data.length > 0) return { error: null, pendientes: false };
 
   const { data: actuales } = await supabase
     .from("chapas_inventario")
@@ -219,10 +228,15 @@ export async function confirmarCorteDeOt(opts: {
     .eq("id", opts.otId)
     .maybeSingle();
   if (otRes.error) return { error: new Error(otRes.error.message) };
+  // Las planchas compartidas se dan de baja una sola vez, con la primera OT que se corta.
+  const compartidas = await cortarCompartidosDeOt(opts.otId);
+  if (compartidas.error) return { error: compartidas.error };
   const plan =
     normalizePlanCorte(otRes.data?.plan_corte) ??
-    (await planDesdePayloadOt(opts.otId));
-  if (!plan || plan.planchas.length === 0) return { error: null };
+    (compartidas.data.length > 0 ? null : await planDesdePayloadOt(opts.otId));
+  if (!plan) return { error: null };
+  plan.planchas = plan.planchas.filter((p) => !compartidas.data.includes(p.chapaId));
+  if (plan.planchas.length === 0) return { error: null };
 
   const ts = nowIso();
   const chapaIds = chapaIdsDePlan(plan);
@@ -424,6 +438,19 @@ export async function sincronizarPlanCorteOt(opts: {
   const articuloIds = otWizard.items.map((i) => i.articuloId);
   const articulos = await fetchArticulosPorIds(articuloIds);
   const piezas = piezasDesdeOrden(otWizard, articulos);
+
+  // Si comparte plancha, el corte aprobado vale mientras no cambien las medidas.
+  const compartidos = await listCompartidosDeOts([opts.otId]);
+  if (compartidos.error) return { error: compartidos.error };
+  const aprobados = compartidos.data.filter((c) => c.estado === "aprobado");
+  if (aprobados.length > 0) {
+    const propias = aprobados.flatMap((c) => c.piezas.filter((p) => p.otId === opts.otId));
+    if (mismasMedidas(piezas, propias)) return { error: null };
+    for (const id of new Set(aprobados.map((c) => c.aprobacionId))) {
+      const anular = await deshacerAprobacionCorte(id, "Cambiaron las medidas de una orden");
+      if (anular.error) return anular;
+    }
+  }
   if (piezas.length === 0) {
     await borrarSobrantesPrevistosDeOt({ otId: opts.otId });
     return { error: null };
@@ -440,18 +467,20 @@ export async function sincronizarPlanCorteOt(opts: {
   });
   if (candidatas.error) return candidatas;
 
-  const plan = planificarCorte({
+  const reservadas = await listChapasPorOt(opts.otId, ["Reservada"]);
+  if (reservadas.error) return { error: reservadas.error };
+  const prevIds = new Set(reservadas.data.map((c) => c.id));
+
+  const plan = replanificarCorte({
     piezas,
     planchas: candidatas.data.map(rowToCandidata),
+    reservadaIds: [...prevIds],
     materialId: otWizard.materialId || null,
     materialLabel,
     confirmado: true,
   });
   plan.confirmado = plan.planchas.length > 0;
 
-  const prevIds = new Set(
-    (await listChapasPorOt(opts.otId, ["Reservada"])).data.map((c) => c.id),
-  );
   const nextIds = new Set(chapaIdsDePlan(plan));
   const soltar = [...prevIds].filter((id) => !nextIds.has(id));
   const tomar = [...nextIds].filter((id) => !prevIds.has(id));

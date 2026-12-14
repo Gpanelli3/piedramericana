@@ -5,12 +5,14 @@ import {
   ALTO_ALZADA_CM,
   ALTO_ZOCALO_CM,
   confirmarPlanCorte,
+  conMedidasDelPlan,
   mejorSobrante,
   fingerprintPlanCorte,
   otRequierePlanConfirmado,
   packGuillotineForTest,
   piezasDesdeOrden,
   planificarCorte,
+  replanificarCorte,
   validarPlanesConfirmados,
 } from "./plan-corte";
 
@@ -356,5 +358,59 @@ describe("mejorSobrante", () => {
     const grande = [{ key: "p1", itemKey: "i1", label: "Mesada", largoCm: 200, anchoCm: 60 }];
     const plan = planificarCorte({ piezas: grande, planchas, forzarChapaIds: ["ENTERA"] });
     expect(mejorSobrante({ piezas: grande, planchas, plan })).toBeNull();
+  });
+});
+
+describe("conMedidasDelPlan", () => {
+  const plan = (...medidas: [number, number][]) =>
+    planificarCorte({
+      piezas: medidas.map(([largoCm, anchoCm], i) => ({
+        key: `p:${i}`, itemKey: "p", label: "Pieza", largoCm, anchoCm,
+      })),
+      planchas: medidas.map(([largoCm, anchoCm], i) => ({
+        id: `c${i}`, bulto: `c${i}`, largoCm, anchoCm, loteCodigo: null, esRetazo: false,
+      })),
+    });
+  const label = "Granito · Gris Mara · 280×170 cm";
+
+  it("muestra la medida de la plancha que se corta", () => {
+    expect(conMedidasDelPlan(label, plan([275, 165]))).toBe("Granito · Gris Mara · 275×165 cm");
+    expect(conMedidasDelPlan(label, plan([275, 165], [74.5, 60]))).toBe(
+      "Granito · Gris Mara · 74.5×60 + 275×165 cm",
+    );
+  });
+
+  it("no toca el texto sin plan o sin medida", () => {
+    expect(conMedidasDelPlan(label, null)).toBe(label);
+    expect(conMedidasDelPlan("Mármol del cliente", plan([275, 165]))).toBe("Mármol del cliente");
+  });
+});
+
+describe("replanificarCorte", () => {
+  const plancha = (id: string, largoCm: number, anchoCm: number) => ({
+    id, bulto: id, largoCm, anchoCm, loteCodigo: null, esRetazo: false,
+  });
+  const pieza = (largoCm: number, anchoCm: number) => ({
+    key: "p:0", itemKey: "p", label: "Pieza", largoCm, anchoCm,
+  });
+  const planchas = [plancha("elegida", 280, 170), plancha("chica", 275, 165), plancha("grande", 320, 180)];
+  const usadas = (p: ReturnType<typeof pieza>, reservadaIds: string[]) =>
+    replanificarCorte({ piezas: [p], planchas, reservadaIds }).planchas.map((x) => x.chapaId);
+
+  it("conserva la plancha elegida aunque otra calce mejor", () => {
+    expect(usadas(pieza(200, 60), [])).toEqual(["chica"]);
+    expect(usadas(pieza(200, 60), ["elegida"])).toEqual(["elegida"]);
+  });
+
+  it("la conserva si cambian las medidas y la pieza todavía entra", () => {
+    expect(usadas(pieza(278, 60), ["elegida"])).toEqual(["elegida"]);
+  });
+
+  it("busca otra cuando la pieza ya no entra", () => {
+    expect(usadas(pieza(300, 60), ["elegida"])).toEqual(["grande"]);
+  });
+
+  it("suelta la plancha que ya no hace falta", () => {
+    expect(usadas(pieza(200, 60), ["elegida", "grande"])).toEqual(["elegida"]);
   });
 });

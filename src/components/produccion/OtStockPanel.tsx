@@ -34,6 +34,7 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   otId: string;
+  etapa: string;
   materialHint?: string;
   materialId?: string | null;
   piezas?: PiezaMedida[];
@@ -62,6 +63,7 @@ async function toastSiAgotado(materialId?: string | null, materialLabel?: string
 
 export function OtStockPanel({
   otId,
+  etapa,
   materialHint,
   materialId = null,
   piezas = [],
@@ -107,9 +109,10 @@ export function OtStockPanel({
     setLoading(false);
   }, [otId]);
 
+  // Al salir de Corte la placa pasa de apartada a usada.
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, etapa]);
 
   const reservaPendiente = requiereReservaStock && reservadas.length === 0;
   const esperaReponer = bloqueadas.length > 0 && reservadas.length === 0;

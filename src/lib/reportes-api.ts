@@ -391,13 +391,19 @@ export async function fetchReportesDashboard(
   const otsConConsumoMes = new Set<string>();
   let m2PerdidoPlanes = 0;
   let m2PlanchasPlanes = 0;
+  // Una plancha compartida está en el plan de varias OTs: cuenta una vez.
+  const planchasContadas = new Set<string>();
   for (const ot of ots) {
     if (!inRange(ot.actualizado_en, mesFrom, mesTo)) continue;
     const plan = normalizePlanCorte(ot.plan_corte);
     if (!plan || plan.planchas.length === 0) continue;
     otsConConsumoMes.add(ot.id);
-    m2PlanchasPlanes += plan.m2TotalPlanchas;
-    m2PerdidoPlanes += plan.planchas.reduce((s, p) => s + p.m2Perdido, 0);
+    for (const p of plan.planchas) {
+      if (planchasContadas.has(p.chapaId)) continue;
+      planchasContadas.add(p.chapaId);
+      m2PlanchasPlanes += (p.largoCm * p.anchoCm) / 10_000;
+      m2PerdidoPlanes += p.m2Perdido;
+    }
   }
   for (const p of presupuestos) {
     if (p.status !== "aprobado") continue;

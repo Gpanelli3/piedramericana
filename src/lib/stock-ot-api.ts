@@ -1,5 +1,6 @@
 import type { Database, InventorySlabEstado } from "@/types/database";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { listCompartidosDeOts } from "@/lib/cortes-compartidos-api";
 import { esChapaRetazo } from "@/lib/stock-api";
 import { materialCoincide, validarRetazosEnPedazo } from "@/lib/rotura-reglas";
 
@@ -67,7 +68,14 @@ export async function listChapasPorOt(
   estados?: InventorySlabEstado[],
 ): Promise<{ data: ChapaInventarioRow[]; error: Error | null }> {
   if (!isSupabaseConfigured) return { data: [], error: null };
-  let q = supabase.from("chapas_inventario").select("*").eq("ot_reserva_id", otId).order("bulto");
+  // Una plancha compartida figura en todas las OTs que la usan.
+  const compartidas = await listCompartidosDeOts([otId]);
+  if (compartidas.error) return { data: [], error: compartidas.error };
+  const ids = compartidas.data.map((c) => c.chapaId);
+  let q = supabase.from("chapas_inventario").select("*").order("bulto");
+  q = ids.length
+    ? q.or(`ot_reserva_id.eq.${otId},id.in.(${ids.join(",")})`)
+    : q.eq("ot_reserva_id", otId);
   if (estados?.length) q = q.in("estado", estados);
   const { data, error } = await q;
   if (error) return { data: [], error: new Error(error.message) };
@@ -827,19 +835,30 @@ export async function listTrazabilidadStockPorCliente(
   if (!ots?.length) return { data: [], error: null };
 
   const otIds = ots.map((o) => o.id);
-  const { data: chapas, error: cErr } = await supabase
+  const compartidas = await listCompartidosDeOts(otIds);
+  if (compartidas.error) return { data: [], error: compartidas.error };
+  const idsCompartidas = [...new Set(compartidas.data.map((c) => c.chapaId))];
+  const consulta = supabase
     .from("chapas_inventario")
     .select("id, bulto, material_label, lote_codigo, origen_placa, estado, motivo_estado, ot_reserva_id")
-    .in("ot_reserva_id", otIds)
     .in("estado", ["Reservada", "Usada", "Baja", "Bloqueada"]);
+  const { data: filas, error: cErr } = await (idsCompartidas.length
+    ? consulta.or(`ot_reserva_id.in.(${otIds.join(",")}),id.in.(${idsCompartidas.join(",")})`)
+    : consulta.in("ot_reserva_id", otIds));
   if (cErr) return { data: [], error: new Error(cErr.message) };
+  // Una fila por cada OT del cliente que usa la plancha.
+  const chapas = (filas ?? []).flatMap((c) => {
+    const ots = new Set(compartidas.data.filter((x) => x.chapaId === c.id).map((x) => x.otId));
+    if (c.ot_reserva_id && otIds.includes(c.ot_reserva_id)) ots.add(c.ot_reserva_id);
+    return [...ots].map((ot_reserva_id) => ({ ...c, ot_reserva_id }));
+  });
 
   const presById = new Map(presupuestos.map((p) => [p.id, p]));
   const ventaById = new Map(ventas.map((v) => [v.id, v]));
   const otById = new Map(ots.map((o) => [o.id, o]));
 
   const rows: TrazabilidadObraRow[] = [];
-  for (const c of chapas ?? []) {
+  for (const c of chapas) {
     const ot = c.ot_reserva_id ? otById.get(c.ot_reserva_id) : undefined;
     if (!ot?.venta_id) continue;
     const venta = ventaById.get(ot.venta_id);

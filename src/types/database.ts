@@ -141,6 +141,47 @@ export interface Database {
         };
         Relationships: [];
       };
+      cortes_compartidos: {
+        Row: {
+          id: string;
+          aprobacion_id: string;
+          chapa_id: string;
+          material_label: string;
+          plancha: Json;
+          piezas: Json;
+          estado: string;
+          motivo_anulacion: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          aprobacion_id: string;
+          chapa_id: string;
+          plancha: Json;
+          material_label?: string;
+          piezas?: Json;
+          estado?: string;
+        };
+        Update: { estado?: string; motivo_anulacion?: string | null };
+        Relationships: [];
+      };
+      cortes_compartidos_ots: {
+        Row: {
+          corte_id: string;
+          ot_id: string;
+          chapas_previas: string[];
+          plan_previo: Json | null;
+        };
+        Insert: {
+          corte_id: string;
+          ot_id: string;
+          chapas_previas?: string[];
+          plan_previo?: Json | null;
+        };
+        Update: { chapas_previas?: string[]; plan_previo?: Json | null };
+        Relationships: [];
+      };
       presupuesto_borradores: {
         Row: {
           user_id: string;
@@ -3040,6 +3081,18 @@ export interface Database {
       };
     };
     Functions: {
+      aprobar_cortes_compartidos: {
+        Args: { p_cortes: Json; p_liberar: string[]; p_planes: Json };
+        Returns: string;
+      };
+      anular_aprobacion_corte: {
+        Args: { p_aprobacion_id: string; p_motivo: string };
+        Returns: undefined;
+      };
+      cortar_compartidos_de_ot: {
+        Args: { p_ot_id: string };
+        Returns: string[];
+      };
       create_remito_with_slabs: {
         Args: { p_payload: Json };
         Returns: string;

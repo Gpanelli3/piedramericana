@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  armarAprobacion,
   conciliarPiedra,
   conciliarSemana,
   fechaTaller,
   lunesDeSemana,
+  mismasMedidas,
+  otAtrasada,
   otEnSemana,
   rangoEntregasDeSemana,
   type OtConciliacion,
@@ -46,7 +49,56 @@ describe("fechas de taller", () => {
   });
 });
 
+describe("otAtrasada", () => {
+  it("toma lo anterior a la semana, no lo que no tiene fecha", () => {
+    const lunes = new Date(2026, 11, 14);
+    expect(otAtrasada(null, lunes)).toBe(false);
+    expect(otAtrasada("2026-12-16", lunes)).toBe(true); // taller 13/12
+    expect(otAtrasada("2026-12-17", lunes)).toBe(false); // taller 14/12
+  });
+});
+
 describe("conciliarPiedra", () => {
+  it("deja la plancha ya reservada si cambiarla no ahorra", () => {
+    const g = conciliarPiedra(
+      [ot("a", "López", [["Mesada", 260, 62]])],
+      [slab("SI-001", 306, 140), slab("SI-010", 306, 140, false, "a")],
+    );
+    expect(g.cortes.map((c) => c.plancha.bulto)).toEqual(["SI-010"]);
+  });
+
+  it("cambia las reservadas por un sobrante que alcanza para todas", () => {
+    const g = conciliarPiedra(
+      [ot("a", "López", [["Mesada", 280, 60]]), ot("b", "Pérez", [["Barra", 190, 45]])],
+      [slab("NB-010", 300, 180, false, "a"), slab("NB-011", 300, 180, false, "b"), slab("R1", 300, 115, true)],
+    );
+    expect(g.cortes.map((c) => c.plancha.bulto)).toEqual(["R1"]);
+    expect(g.cortesPorSeparado).toBe(2);
+  });
+
+  it("al juntar, prefiere una plancha ya reservada antes que una nueva", () => {
+    const g = conciliarPiedra(
+      [ot("a", "López", [["Mesada", 280, 60]]), ot("b", "Pérez", [["Barra", 190, 45]])],
+      [slab("NB-001", 300, 180), slab("NB-010", 300, 180, false, "a"), slab("NB-011", 300, 180, false, "b")],
+    );
+    expect(g.cortes).toHaveLength(1);
+    expect(["NB-010", "NB-011"]).toContain(g.cortes[0]!.plancha.bulto);
+  });
+
+  it("no reparte la misma plancha dos veces", () => {
+    const g = conciliarPiedra(
+      [ot("a", "López", [["Mesada", 280, 160]]), ot("b", "Pérez", [["Mesada", 280, 160]])],
+      [slab("GM-001", 280, 170)],
+    );
+    expect(g.cortes).toHaveLength(1);
+    expect(g.piezasSinCabida).toHaveLength(1);
+  });
+
+  it("muestra aparte las OTs medidas sin piezas", () => {
+    const g = conciliarPiedra([ot("a", "López", [])], [slab("GM-001", 280, 170)]);
+    expect(g.otsSinPiezas.map((o) => o.otId)).toEqual(["a"]);
+  });
+
   it("junta trabajos de clientes distintos en una sola plancha", () => {
     const g = conciliarPiedra(
       [ot("a", "López", [["Mesada", 200, 60]]), ot("b", "Pérez", [["Estante", 60, 30]])],
@@ -87,7 +139,58 @@ describe("conciliarPiedra", () => {
   });
 });
 
+describe("armarAprobacion", () => {
+  it("reserva la compartida, libera las que sobran y deja afuera a la OT que no cambia", () => {
+    const g = conciliarPiedra(
+      [
+        ot("a", "López", [["Mesada", 280, 60]]),
+        ot("b", "Pérez", [["Barra", 190, 45]]),
+        ot("c", "Gómez", [["Isla", 290, 170]]),
+      ],
+      [
+        slab("NB-010", 300, 180, false, "a"),
+        slab("NB-011", 300, 180, false, "b"),
+        slab("NB-012", 300, 180, false, "c"),
+        slab("R1", 300, 115, true),
+      ],
+    );
+    expect(g.ahorra).toBe(true);
+    const r = armarAprobacion(g);
+    expect(r.cortes.map((c) => c.plancha.bulto)).toEqual(["R1"]);
+    expect(r.cortes[0]!.otIds.sort()).toEqual(["a", "b"]);
+    expect(r.liberar.map((p) => p.bulto).sort()).toEqual(["NB-010", "NB-011"]);
+    expect(Object.keys(r.planes).sort()).toEqual(["a", "b"]);
+    expect(r.planes.a!.planchas.map((p) => p.bulto)).toEqual(["R1"]);
+  });
+
+  it("no hay nada para aprobar si no ahorra", () => {
+    const g = conciliarPiedra(
+      [ot("a", "López", [["Mesada", 260, 62]])],
+      [slab("SI-001", 306, 140), slab("SI-010", 306, 140, false, "a")],
+    );
+    expect(g.ahorra).toBe(false);
+    expect(armarAprobacion(g).cortes).toEqual([]);
+  });
+});
+
+describe("mismasMedidas", () => {
+  it("ignora el orden y el giro, y detecta cambios", () => {
+    const p = (largoCm: number, anchoCm: number) => ({ largoCm, anchoCm });
+    expect(mismasMedidas([p(60, 200), p(50, 30)], [p(50, 30), p(200, 60)])).toBe(true);
+    expect(mismasMedidas([p(200, 60)], [p(201, 60)])).toBe(false);
+    expect(mismasMedidas([p(200, 60)], [])).toBe(false);
+  });
+});
+
 describe("conciliarSemana", () => {
+  it("no ofrece las planchas que ya usó lo atrasado", () => {
+    const usadas = new Set<string>();
+    const stock = [slab("GM-001", 280, 170), slab("GM-002", 280, 170)];
+    const a = conciliarSemana([ot("a", "López", [["Mesada", 200, 60]])], stock, usadas);
+    const b = conciliarSemana([ot("b", "Pérez", [["Mesada", 200, 60]])], stock, usadas);
+    expect(a[0]!.cortes[0]!.plancha.chapaId).not.toBe(b[0]!.cortes[0]!.plancha.chapaId);
+  });
+
   it("agrupa por piedra", () => {
     const carrara: OtConciliacion = { ...ot("c", "Gómez", [["Mesada", 100, 60]]), piedraKey: "mbc", piedraLabel: "Mármol Blanco Carrara" };
     const grupos = conciliarSemana(

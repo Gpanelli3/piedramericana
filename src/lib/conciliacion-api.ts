@@ -1,6 +1,7 @@
 import type { ArticuloConPrecio } from "@/types/articulos";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { piezasDesdeOrden } from "@/lib/plan-corte";
+import { listCompartidosDeOts } from "@/lib/cortes-compartidos-api";
 import { esChapaRetazo } from "@/lib/stock-api";
 import type { ChapaInventarioRow } from "@/lib/stock-ot-api";
 import {
@@ -10,6 +11,8 @@ import {
 } from "@/types/presupuesto-payload";
 import {
   conciliarSemana,
+  lunesDeSemana,
+  otAtrasada,
   otEnSemana,
   rangoEntregasDeSemana,
   type GrupoPiedra,
@@ -39,37 +42,50 @@ function normalizar(s: string): string {
 /**
  * Trae las OTs cuya fecha de taller (entrega − 3 días) cae en la semana, con sus piezas,
  * y el Stock disponible de cada piedra, y arma la propuesta de cortes.
+ * En la semana actual suma aparte lo atrasado y lo que no tiene fecha.
  * Solo lee: no reserva ni cambia nada.
  */
 export async function fetchConciliacionSemana(
   lunes: Date,
-): Promise<{ data: GrupoPiedra[]; error: Error | null }> {
-  if (!isSupabaseConfigured) return { data: [], error: null };
+): Promise<{ data: GrupoPiedra[]; atrasados: GrupoPiedra[]; sinFecha: GrupoPiedra[]; error: Error | null }> {
+  const vacio = { data: [], atrasados: [], sinFecha: [] };
+  if (!isSupabaseConfigured) return { ...vacio, error: null };
   const { desde, hasta } = rangoEntregasDeSemana(lunes);
+  const esSemanaActual = lunes.getTime() === lunesDeSemana(new Date()).getTime();
 
-  const otsRes = await supabase
+  const consulta = supabase
     .from("ordenes_trabajo")
     .select("id,titulo,etapa,estado,medidas_confirmadas,fecha_programada,orden_key,venta_id,id_cliente")
     .in("etapa", ETAPAS_PENDIENTES_CORTE)
-    .not("estado", "in", "(cancelled,done)")
-    .gte("fecha_programada", `${desde}T00:00:00`)
-    .lte("fecha_programada", `${hasta}T23:59:59`);
-  if (otsRes.error) return { data: [], error: new Error(otsRes.error.message) };
-  const ots = ((otsRes.data ?? []) as OtRow[]).filter(
-    (o) => o.fecha_programada && otEnSemana(o.fecha_programada.slice(0, 10), lunes),
-  );
-  if (ots.length === 0) return { data: [], error: null };
+    .not("estado", "in", "(cancelled,done)");
+  const otsRes = await (esSemanaActual
+    ? consulta.or(`fecha_programada.is.null,fecha_programada.lte.${hasta}T23:59:59`)
+    : consulta
+        .gte("fecha_programada", `${desde}T00:00:00`)
+        .lte("fecha_programada", `${hasta}T23:59:59`));
+  if (otsRes.error) return { ...vacio, error: new Error(otsRes.error.message) };
+  // Las que ya tienen un corte compartido (aprobado o cortado) no se vuelven a proponer.
+  const compartidos = await listCompartidosDeOts((otsRes.data ?? []).map((o) => o.id));
+  if (compartidos.error) return { ...vacio, error: compartidos.error };
+  const yaAprobadas = new Set(compartidos.data.map((c) => c.otId));
+  const ots = ((otsRes.data ?? []) as OtRow[]).filter((o) => {
+    if (yaAprobadas.has(o.id)) return false;
+    const fecha = o.fecha_programada?.slice(0, 10) ?? null;
+    if (fecha && otEnSemana(fecha, lunes)) return true;
+    return esSemanaActual && (!fecha || otAtrasada(fecha, lunes));
+  });
+  if (ots.length === 0) return { ...vacio, error: null };
 
   // Presupuesto de cada venta (de ahí salen las piezas y la piedra).
   const ventaIds = [...new Set(ots.map((o) => o.venta_id).filter(Boolean))] as string[];
   const ventasRes = await supabase.from("ventas").select("id,presupuesto_id").in("id", ventaIds);
-  if (ventasRes.error) return { data: [], error: new Error(ventasRes.error.message) };
+  if (ventasRes.error) return { ...vacio, error: new Error(ventasRes.error.message) };
   const presIdPorVenta = new Map(
     (ventasRes.data ?? []).map((v) => [v.id as string, v.presupuesto_id as string | null]),
   );
   const presIds = [...new Set([...presIdPorVenta.values()].filter(Boolean))] as string[];
   const presRes = await supabase.from("presupuestos").select("id,payload").in("id", presIds);
-  if (presRes.error) return { data: [], error: new Error(presRes.error.message) };
+  if (presRes.error) return { ...vacio, error: new Error(presRes.error.message) };
   const payloadPorPres = new Map<string, PresupuestoPayloadV1>();
   for (const p of presRes.data ?? []) {
     if (isPresupuestoPayloadV1(p.payload)) {
@@ -110,7 +126,7 @@ export async function fetchConciliacionSemana(
     supabase.from("chapas_inventario").select("*").in("estado", ["Disponible", "Reservada"]),
   ]);
   const err = artRes.error ?? matRes.error ?? cliRes.error ?? stockRes.error;
-  if (err) return { data: [], error: new Error(err.message) };
+  if (err) return { ...vacio, error: new Error(err.message) };
 
   const articulos = ((artRes.data ?? []) as Record<string, unknown>[]).map((a) => ({
     ...a,
@@ -138,7 +154,7 @@ export async function fetchConciliacionSemana(
       otId: ot.id,
       titulo: (ot.titulo ?? "").trim() || orden.titulo?.trim() || "OT",
       cliente: (ot.id_cliente && nombreCliente.get(ot.id_cliente)) || "Sin cliente",
-      fechaEntrega: ot.fecha_programada!.slice(0, 10),
+      fechaEntrega: ot.fecha_programada?.slice(0, 10) ?? null,
       medidasConfirmadas: ot.medidas_confirmadas === true,
       piedraKey: materialId || normalizar(piedraLabel),
       piedraLabel: piedraLabel || "Piedra sin nombre",
@@ -174,9 +190,15 @@ export async function fetchConciliacionSemana(
       });
     }
   }
-  // Las reservadas para OTs que no están en la semana no se pueden usar.
-  const otIdsSemana = new Set(otsConciliacion.map((o) => o.otId));
-  const stockUsable = stock.filter((p) => !p.otReservaId || otIdsSemana.has(p.otReservaId));
-
-  return { data: conciliarSemana(otsConciliacion, stockUsable), error: null };
+  // Las planchas se reparten por urgencia: lo atrasado, la semana y al final lo que no tiene fecha.
+  const usadas = new Set<string>();
+  const esAtrasada = (o: OtConciliacion) => otAtrasada(o.fechaEntrega, lunes);
+  const atrasados = conciliarSemana(otsConciliacion.filter(esAtrasada), stock, usadas);
+  const data = conciliarSemana(
+    otsConciliacion.filter((o) => o.fechaEntrega && !esAtrasada(o)),
+    stock,
+    usadas,
+  );
+  const sinFecha = conciliarSemana(otsConciliacion.filter((o) => !o.fechaEntrega), stock, usadas);
+  return { data, atrasados, sinFecha, error: null };
 }
