@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDays, addMonths, format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
-  AlertTriangle,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -31,7 +31,8 @@ import {
   desagendarEvento,
   listarCola,
   listarEmpleadosAsignables,
-  listarEntregasSinMarcar,
+  eventoDeMedicionSinAgendar,
+  listarAtrasados,
   listarEventos,
   marcarEventoHecho,
   moverEvento,
@@ -47,9 +48,9 @@ import { PlanificacionCola } from "@/components/planificacion/PlanificacionCola"
 import { PlanificacionDias } from "@/components/planificacion/PlanificacionDias";
 import { PlanificacionEquipos } from "@/components/planificacion/PlanificacionEquipos";
 import { PlanificacionMes, rangoGrillaMes } from "@/components/planificacion/PlanificacionMes";
+import { ConfirmarEntregaDialog } from "@/components/produccion/ConfirmarEntregaDialog";
 import { EventoDialog } from "@/components/planificacion/EventoDialog";
 import { EventoFichaDialog } from "@/components/planificacion/EventoFichaDialog";
-import { SinMarcarDialog } from "@/components/planificacion/SinMarcarDialog";
 import { COLOR_TIPO_ENTREGA, type PlanDragPayload } from "@/components/planificacion/plan-ui";
 
 type Filtro = "todos" | PlanificacionEventoTipo;
@@ -87,6 +88,7 @@ export function VistaPlanificacion() {
   const { user } = useAuth();
   const usuarioId = user?.id ?? null;
   const isMobile = useIsMobile();
+  const [, setSearchParams] = useSearchParams();
 
   const hoy = claveDia(new Date());
   const [inicio, setInicio] = useState(hoy);
@@ -98,7 +100,8 @@ export function VistaPlanificacion() {
 
   const [otAbierta, setOtAbierta] = useState<OtProduccionItem | null>(null);
   const [dialogEvento, setDialogEvento] = useState<{ evento: PlanEvento | null } | null>(null);
-  const [sinMarcarAbierto, setSinMarcarAbierto] = useState(false);
+  /** Entrega atrasada que se tocó como "Entregada" y falta confirmar. */
+  const [entregaAConfirmar, setEntregaAConfirmar] = useState<PlanEvento | null>(null);
   /** Ficha que se abre al tocar un trabajo del calendario (desde ahí se edita). */
   const [fichaEvento, setFichaEvento] = useState<PlanEvento | null>(null);
 
@@ -128,10 +131,10 @@ export function VistaPlanificacion() {
     enabled: isSupabaseConfigured,
     queryFn: () => sinError(listarCola()),
   });
-  const sinMarcarQuery = useQuery({
-    queryKey: queryKeys.planSinMarcar(hoy),
+  const atrasadosQuery = useQuery({
+    queryKey: queryKeys.planAtrasados(hoy),
     enabled: isSupabaseConfigured,
-    queryFn: () => sinError(listarEntregasSinMarcar(hoy)),
+    queryFn: () => sinError(listarAtrasados(hoy)),
   });
   const empleadosQuery = useQuery({
     queryKey: queryKeys.empleadosAsignables,
@@ -139,14 +142,14 @@ export function VistaPlanificacion() {
     queryFn: () => sinError(listarEmpleadosAsignables()),
   });
   const errorCarga =
-    eventosQuery.error ?? colaQuery.error ?? sinMarcarQuery.error ?? empleadosQuery.error;
+    eventosQuery.error ?? colaQuery.error ?? atrasadosQuery.error ?? empleadosQuery.error;
   useEffect(() => {
     if (errorCarga) toast.error(errorCarga.message);
   }, [errorCarga]);
 
   const eventos = eventosQuery.data ?? SIN_EVENTOS;
   const cola = colaQuery.data ?? COLA_VACIA;
-  const sinMarcar = sinMarcarQuery.data ?? SIN_EVENTOS;
+  const atrasados = atrasadosQuery.data ?? SIN_EVENTOS;
   const empleados = empleadosQuery.data ?? SIN_EMPLEADOS;
   const loading = colaQuery.isPending && colaQuery.fetchStatus !== "idle";
 
@@ -180,6 +183,11 @@ export function VistaPlanificacion() {
   const eventosVisibles = useMemo(
     () => (filtro === "todos" ? eventos : eventos.filter((e) => e.tipo === filtro)),
     [eventos, filtro],
+  );
+
+  const atrasadosVisibles = useMemo(
+    () => (filtro === "todos" ? atrasados : atrasados.filter((e) => e.tipo === filtro)),
+    [atrasados, filtro],
   );
 
   /** Corre una acción, muestra el error si lo hay y recarga. */
@@ -219,7 +227,7 @@ export function VistaPlanificacion() {
         return mov;
       }
       // Pasó de la columna de un empleado a la de otro: se cambia esa persona y quedan los demás.
-      const ev = eventos.find((e) => e.id === p.eventoId);
+      const ev = [...eventos, ...atrasados].find((e) => e.id === p.eventoId);
       const ids = new Set(ev?.empleados.map((e) => e.id) ?? []);
       if (p.desdeEmpleadoId) ids.delete(p.desdeEmpleadoId);
       if (equipo.empleadoId) ids.add(equipo.empleadoId);
@@ -240,7 +248,7 @@ export function VistaPlanificacion() {
     onDesagendar: (ev: PlanEvento) => void correr(ev.id, () => desagendarEvento(ev.id), "Sacado del calendario."),
     onVer: (ev: PlanEvento) => {
       if (ev.tipo === "entrega" && ev.ot) setOtAbierta(ev.ot);
-      else if (ev.tipo === "medicion") toast.info("Abrí Medición para confirmar las medidas de esta obra.");
+      else if (ev.medicion) setSearchParams({ ws: "medicion", medicion: ev.medicion.medicion.id });
     },
     onEditar: (ev: PlanEvento) => setFichaEvento(ev),
     choques,
@@ -346,16 +354,6 @@ export function VistaPlanificacion() {
               {t.label}
             </span>
           ))}
-          {sinMarcar.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setSinMarcarAbierto(true)}
-              className="ml-auto flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1 text-sm font-medium text-rose-800 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200"
-            >
-              <AlertTriangle className="h-4 w-4" aria-hidden />
-              {sinMarcar.length} entrega{sinMarcar.length === 1 ? " vencida" : "s vencidas"}
-            </button>
-          ) : null}
         </div>
       </header>
 
@@ -363,12 +361,17 @@ export function VistaPlanificacion() {
         <div className="flex h-80 min-h-0 shrink-0 flex-col md:h-auto md:w-80" data-guia="planificacion-cola">
           <PlanificacionCola
             cola={cola}
+            atrasados={atrasadosVisibles}
+            busyId={busyId}
             loading={loading}
             hoy={hoy}
             mostrarEntregas={filtro === "todos" || filtro === "entrega"}
             mostrarMediciones={filtro === "todos" || filtro === "medicion"}
             onSoltarEvento={onSoltarEnCola}
             onVerOt={setOtAbierta}
+            onVerMedicion={(m) => setFichaEvento(eventoDeMedicionSinAgendar(m))}
+            onTildarAtrasado={(ev) => (ev.tipo === "entrega" ? setEntregaAConfirmar(ev) : acciones.onTildar(ev))}
+            onAbrirAtrasado={setFichaEvento}
           />
         </div>
         <div className="flex min-h-[32rem] min-w-0 flex-1 md:min-h-0">
@@ -423,8 +426,23 @@ export function VistaPlanificacion() {
         onGuardado={() => void refresh()}
       />
 
+      <ConfirmarEntregaDialog
+        open={entregaAConfirmar !== null}
+        onOpenChange={(o) => {
+          if (!o) setEntregaAConfirmar(null);
+        }}
+        detalle={
+          entregaAConfirmar
+            ? [entregaAConfirmar.ot?.cliente, entregaAConfirmar.ot?.orden.titulo].filter(Boolean).join(" · ")
+            : ""
+        }
+        onConfirmar={() => {
+          if (entregaAConfirmar) acciones.onTildar(entregaAConfirmar);
+        }}
+      />
+
       <EventoFichaDialog
-        evento={fichaEvento ? (eventos.find((e) => e.id === fichaEvento.id) ?? fichaEvento) : null}
+        evento={fichaEvento ? ([...eventos, ...atrasados].find((e) => e.id === fichaEvento.id) ?? fichaEvento) : null}
         onOpenChange={(o) => {
           if (!o) setFichaEvento(null);
         }}
@@ -439,22 +457,6 @@ export function VistaPlanificacion() {
         }}
         onEntregada={acciones.onTildar}
         busy={fichaEvento !== null && busyId === fichaEvento.id}
-      />
-
-      <SinMarcarDialog
-        open={sinMarcarAbierto}
-        onOpenChange={setSinMarcarAbierto}
-        eventos={sinMarcar}
-        busyId={busyId}
-        onTildar={acciones.onTildar}
-        onReagendar={(ev) => {
-          setSinMarcarAbierto(false);
-          setDialogEvento({ evento: ev });
-        }}
-        onVerOt={(ev) => {
-          setSinMarcarAbierto(false);
-          acciones.onVer(ev);
-        }}
       />
     </div>
   );

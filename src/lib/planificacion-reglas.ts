@@ -145,22 +145,6 @@ export function puedeTildarEntrega(ot: OtParaTildar): boolean {
   return motivoNoTildarEntrega(ot) === null;
 }
 
-/** Evento agendado en un día pasado que sigue sin marcar. */
-export function esSinMarcar(
-  ev: { estado: PlanificacionEventoEstado | string; fecha: string },
-  hoy: string,
-): boolean {
-  return ev.estado === "pendiente" && ev.fecha < hoy;
-}
-
-/** Cuenta las entregas sin marcar (lo que muestra el botón rojo del header). */
-export function contarEntregasSinMarcar(
-  eventos: { tipo: PlanificacionEventoTipo | string; estado: string; fecha: string }[],
-  hoy: string,
-): number {
-  return eventos.filter((e) => e.tipo === "entrega" && esSinMarcar(e, hoy)).length;
-}
-
 /**
  * La promesa al cliente quedó vencida: lo agendado cae después de la fecha prometida,
  * o no hay nada agendado y la fecha prometida ya pasó.

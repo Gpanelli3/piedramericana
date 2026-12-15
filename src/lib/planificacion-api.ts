@@ -33,6 +33,32 @@ export type PlanEvento = EventoRow & {
   medicion: MedicionColaItem | null;
 };
 
+/** Una medición de la cola vista como evento, para abrir la misma ficha. Sin agendar: `fecha` vacía. */
+export function eventoDeMedicionSinAgendar(item: MedicionColaItem): PlanEvento {
+  return {
+    id: item.medicion.id,
+    tipo: "medicion",
+    ot_id: null,
+    medicion_id: item.medicion.id,
+    venta_id: item.ventaId,
+    fecha: "",
+    hora_desde: null,
+    hora_hasta: null,
+    titulo: null,
+    direccion: null,
+    notas: null,
+    estado: "pendiente",
+    hecho_en: null,
+    hecho_por: null,
+    created_by: null,
+    created_at: "",
+    updated_at: "",
+    empleados: [],
+    ot: null,
+    medicion: item,
+  };
+}
+
 type Res<T> = { data: T; error: Error | null };
 
 const err = (e: { message: string } | Error) => new Error(e.message);
@@ -169,15 +195,15 @@ export async function contarEventosPorDia(opts: {
   return { data: out, error: null };
 }
 
-/** Entregas agendadas en días pasados que siguen sin tildar. */
-export async function listarEntregasSinMarcar(hoy = claveDia(new Date())): Promise<Res<PlanEvento[]>> {
+/** Entregas, mediciones y tareas de días pasados que siguen sin marcar (de la más vieja a la más nueva). */
+export async function listarAtrasados(hoy = claveDia(new Date())): Promise<Res<PlanEvento[]>> {
   const { data, error } = await supabase
     .from("planificacion_eventos")
     .select("*")
-    .eq("tipo", "entrega")
     .eq("estado", "pendiente")
     .lt("fecha", hoy)
-    .order("fecha", { ascending: true });
+    .order("fecha", { ascending: true })
+    .order("hora_desde", { ascending: true, nullsFirst: true });
   if (error) return { data: [], error: err(error) };
   return hidratarEventos((data ?? []) as EventoRow[]);
 }

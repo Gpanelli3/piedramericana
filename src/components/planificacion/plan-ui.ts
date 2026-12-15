@@ -11,10 +11,10 @@ export const PASO_MIN = 30;
 
 export const COLOR_TIPO_ENTREGA: Record<TipoEntregaOt, { punto: string; borde: string; chip: string }> = {
   retira: {
-    // Gris claro y azul vivo: bien distintos entre sí y del naranja de colocación.
-    punto: "bg-stone-400",
-    borde: "border-l-stone-400",
-    chip: "border-stone-300 bg-stone-50 text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200",
+    // Violeta: no se confunde con el azul, el naranja ni los verdes que ya usa la agenda.
+    punto: "bg-violet-500",
+    borde: "border-l-violet-500",
+    chip: "border-violet-300 bg-violet-50 text-violet-900 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200",
   },
   logistica: {
     punto: "bg-blue-500",

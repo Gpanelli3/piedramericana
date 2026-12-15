@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ConfirmarEntregaDialog } from "@/components/produccion/ConfirmarEntregaDialog";
 import { OtMedidasPanel } from "@/components/produccion/OtMedidasPanel";
 import { OtRoturaEstado } from "@/components/produccion/OtRoturaEstado";
 import { OtBachaControl } from "@/components/produccion/OtBachaControl";
@@ -206,6 +207,7 @@ export function OtDetalleDialog({
   const [horaLocal, setHoraLocal] = useState("");
   const [horaGuardada, setHoraGuardada] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmandoEntrega, setConfirmandoEntrega] = useState(false);
 
   const [medidaItems, setMedidaItems] = useState<MedidaItemEditable[]>([]);
   const [saldo, setSaldo] = useState<OtSaldoVenta | null>(null);
@@ -1037,7 +1039,7 @@ export function OtDetalleDialog({
                     variant="accent"
                     className="h-10 gap-1 px-5"
                     disabled={!puedeMover || busy}
-                    onClick={() => void onEntregar()}
+                    onClick={() => setConfirmandoEntrega(true)}
                   >
                     Marcar entregada
                     <ChevronRight className="ml-1 h-3.5 w-3.5" />
@@ -1046,6 +1048,12 @@ export function OtDetalleDialog({
               </div>
             </div>
           </div>
+          <ConfirmarEntregaDialog
+            open={confirmandoEntrega}
+            onOpenChange={setConfirmandoEntrega}
+            detalle={`${item.cliente} · ${item.orden.titulo}`}
+            onConfirmar={() => void onEntregar()}
+          />
         </DialogContent>
       </Dialog>
   );

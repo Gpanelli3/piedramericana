@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { ChevronRight } from "lucide-react";
 import { OtTablaCabecera } from "@/components/produccion/OtListRow";
 
-/** Etapas de la venta con su cantidad de OTs (p. ej. "Producción 3", "Instalaciones 1"). */
+/** Etapas de la venta con su cantidad de OTs (p. ej. "Producción 3", "Logística 1"). */
 function etapasDeVenta(ots: OtProduccionItem[]) {
   const map = new Map<string, { key: string; etapa: string; estado: JobStatus; n: number }>();
   for (const { orden } of ots) {

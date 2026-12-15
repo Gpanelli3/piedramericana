@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -111,6 +112,26 @@ export function VistaMedicion() {
 
   const [detalleItem, setDetalleItem] = useState<MedicionColaItem | null>(null);
   const [detalleHistorial, setDetalleHistorial] = useState(false);
+
+  // Desde Planificación se llega con la medición a abrir (`?medicion=`); se usa una vez y se limpia.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const abrirId = searchParams.get("medicion");
+  useEffect(() => {
+    if (!abrirId || !colaQuery.data) return;
+    const item = colaQuery.data.find((i) => i.medicion.id === abrirId);
+    if (item) {
+      setDetalleItem(item);
+      setDetalleHistorial(item.medicion.estado === "medido" && !item.medicion.conformidad_pendiente);
+    }
+    setSearchParams(
+      (prev) => {
+        const n = new URLSearchParams(prev);
+        n.delete("medicion");
+        return n;
+      },
+      { replace: true },
+    );
+  }, [abrirId, colaQuery.data, setSearchParams]);
 
   /** Tras medir, confirmar o eliminar: refresca Medición y marca lo relacionado para revalidar. */
   const refresh = useCallback(async () => {

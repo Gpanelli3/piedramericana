@@ -16,6 +16,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PIEZA_COLORS, PlanCorteCroquis } from "@/components/presupuesto/PlanCorteCroquis";
 import { descargarHojasCorte } from "@/components/produccion/descargarRotuloOt";
 import { useStock } from "@/contexts/StockContext";
@@ -24,8 +25,8 @@ import {
   aprobarCortesCompartidos,
   cortarPorSeparado,
   deshacerAprobacionCorte,
-  listAprobacionesCortadas,
   listAprobacionesPendientes,
+  listCortadosSemana,
   volverAJuntar,
   type AprobacionCorte,
 } from "@/lib/cortes-compartidos-api";
@@ -163,6 +164,7 @@ function BloqueAprobado({
     else toast.success("Hoja de corte descargada.");
   };
   const otIds = [...new Set(aprobacion.cortes.flatMap((c) => c.otIds))];
+  const pieza = aprobacion.cortes[0]?.piezas[0];
   const colorDeOt = (otId: string) =>
     PIEZA_COLORS[Math.max(0, otIds.indexOf(otId)) % PIEZA_COLORS.length]!;
   return (
@@ -172,20 +174,24 @@ function BloqueAprobado({
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
         <CollapsibleTrigger asChild>
-          <button type="button" className="group flex min-w-0 flex-1 items-center gap-x-3 text-left">
+          <button type="button" className="group flex min-w-0 basis-full items-center gap-x-3 text-left sm:flex-1 sm:basis-0">
             <ChevronDown
               className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground transition-transform group-data-[state=open]:rotate-0"
               aria-hidden
             />
-            <span className="text-sm font-semibold text-foreground">{aprobacion.piedraLabel}</span>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {otIds.length} trabajo{otIds.length === 1 ? "" : "s"}
-              {cortado ? ` · ${aprobacion.cortes.map((c) => c.plancha.bulto).join(", ")}` : ""}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-3">
+              <span className="text-sm font-semibold text-foreground">{aprobacion.piedraLabel}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {cortado && otIds.length === 1 && pieza
+                  ? `${pieza.cliente} · ${pieza.tituloOt}`
+                  : `${otIds.length} trabajo${otIds.length === 1 ? "" : "s"}`}
+                {cortado ? ` · ${aprobacion.cortes.map((c) => c.plancha.bulto).join(", ")}` : ""}
+              </span>
             </span>
           </button>
         </CollapsibleTrigger>
         <span className="ml-auto flex items-center gap-2">
-          <Etiqueta tono={cortado ? "neutro" : "ok"}>{cortado ? "Cortado" : "Aprobado"}</Etiqueta>
+          {cortado ? null : <Etiqueta tono="ok">Aprobado</Etiqueta>}
           <Button
             type="button"
             variant="outline"
@@ -387,6 +393,7 @@ function ResumenAprobacion({ grupo }: { grupo: GrupoPiedra }) {
 }
 
 export function VistaConciliacion() {
+  const [pestana, setPestana] = useState<"pendientes" | "cortados">("pendientes");
   const [lunes, setLunes] = useState(() => lunesDeSemana(new Date()));
   const [grupos, setGrupos] = useState<GrupoPiedra[]>([]);
   const [atrasados, setAtrasados] = useState<GrupoPiedra[]>([]);
@@ -431,7 +438,7 @@ export function VistaConciliacion() {
     void Promise.all([
       fetchConciliacionSemana(lunes),
       listAprobacionesPendientes(),
-      listAprobacionesCortadas(lunes),
+      listCortadosSemana(lunes),
     ]).then(([res, apr, cor]) => {
       if (cancel) return;
       setCargando(false);
@@ -448,6 +455,8 @@ export function VistaConciliacion() {
   }, [lunes, version]);
 
   const totalTrabajos = grupos.reduce((s, g) => s + trabajosDe(g), 0);
+  const trabajosCortados = new Set(cortadas.flatMap((a) => a.cortes.flatMap((c) => c.otIds))).size;
+  const planchasCortadas = cortadas.reduce((s, a) => s + a.cortes.length, 0);
   const totalM2 = grupos.reduce((s, g) => s + g.m2Piezas, 0);
 
   return (
@@ -486,62 +495,78 @@ export function VistaConciliacion() {
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground">
-            <Clock className="h-3.5 w-3.5" aria-hidden />
-            Taller: {DIAS_TALLER_ANTES} días antes de la entrega
-          </span>
+          {pestana === "pendientes" ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground">
+              <Clock className="h-3.5 w-3.5" aria-hidden />
+              Taller: {DIAS_TALLER_ANTES} días antes de la entrega
+            </span>
+          ) : null}
           <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-            {totalTrabajos} trabajo{totalTrabajos === 1 ? "" : "s"} · {fmtM2(totalM2)} m² · {grupos.length}{" "}
-            piedra{grupos.length === 1 ? "" : "s"}
+            {pestana === "pendientes"
+              ? `${totalTrabajos} trabajo${totalTrabajos === 1 ? "" : "s"} · ${fmtM2(totalM2)} m² · ${grupos.length} piedra${grupos.length === 1 ? "" : "s"}`
+              : `${trabajosCortados} trabajo${trabajosCortados === 1 ? "" : "s"} · ${planchasCortadas} plancha${planchasCortadas === 1 ? "" : "s"}`}
           </span>
         </div>
       </header>
 
       <main className="space-y-3 p-4 sm:p-6">
+        <Tabs value={pestana} onValueChange={(v) => setPestana(v as typeof pestana)} className="pb-2">
+          <TabsList data-guia="conciliacion-pestanas">
+            <TabsTrigger value="pendientes">Pendientes</TabsTrigger>
+            <TabsTrigger value="cortados">Cortados</TabsTrigger>
+          </TabsList>
+        </Tabs>
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        {aprobaciones.length > 0 ? (
+        {pestana === "pendientes" ? (
           <>
-            <h2 className="text-sm font-semibold text-foreground">Aprobados, sin cortar</h2>
-            {aprobaciones.map((a) => (
-              <BloqueAprobado key={a.aprobacionId} aprobacion={a} onDeshacer={() => setPorDeshacer(a)} />
+            {aprobaciones.length > 0 ? (
+              <>
+                <h2 className="text-sm font-semibold text-foreground">Aprobados, sin cortar</h2>
+                {aprobaciones.map((a) => (
+                  <BloqueAprobado key={a.aprobacionId} aprobacion={a} onDeshacer={() => setPorDeshacer(a)} />
+                ))}
+              </>
+            ) : null}
+            {atrasados.length > 0 ? (
+              <>
+                <h2 className="pt-3 text-sm font-semibold text-foreground first:pt-0">Atrasados</h2>
+                {atrasados.map((g) => (
+                  <BloquePiedra key={`atrasado-${claveDe(g)}`} grupo={g} conFecha {...accionesPiedra} />
+                ))}
+              </>
+            ) : null}
+            {atrasados.length > 0 || aprobaciones.length > 0 ? (
+              <h2 className="pt-3 text-sm font-semibold text-foreground">Semana del {rangoSemana(lunes)}</h2>
+            ) : null}
+            {!cargando && !error && grupos.length === 0 ? (
+              <div className="rounded-xl border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
+                No hay trabajos para el taller en esta semana.
+              </div>
+            ) : null}
+            {grupos.map((g) => (
+              <BloquePiedra key={claveDe(g)} grupo={g} {...accionesPiedra} />
             ))}
+            {sinFecha.length > 0 ? (
+              <>
+                <h2 className="pt-3 text-sm font-semibold text-foreground">Sin fecha de entrega</h2>
+                {sinFecha.map((g) => (
+                  <BloquePiedra key={`sin-fecha-${claveDe(g)}`} grupo={g} {...accionesPiedra} />
+                ))}
+              </>
+            ) : null}
           </>
-        ) : null}
-        {atrasados.length > 0 ? (
+        ) : (
           <>
-            <h2 className="pt-3 text-sm font-semibold text-foreground first:pt-0">Atrasados</h2>
-            {atrasados.map((g) => (
-              <BloquePiedra key={`atrasado-${claveDe(g)}`} grupo={g} conFecha {...accionesPiedra} />
-            ))}
-          </>
-        ) : null}
-        {atrasados.length > 0 || aprobaciones.length > 0 ? (
-          <h2 className="pt-3 text-sm font-semibold text-foreground">Semana del {rangoSemana(lunes)}</h2>
-        ) : null}
-        {!cargando && !error && grupos.length === 0 ? (
-          <div className="rounded-xl border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
-            No hay trabajos para el taller en esta semana.
-          </div>
-        ) : null}
-        {grupos.map((g) => (
-          <BloquePiedra key={claveDe(g)} grupo={g} {...accionesPiedra} />
-        ))}
-        {sinFecha.length > 0 ? (
-          <>
-            <h2 className="pt-3 text-sm font-semibold text-foreground">Sin fecha de entrega</h2>
-            {sinFecha.map((g) => (
-              <BloquePiedra key={`sin-fecha-${claveDe(g)}`} grupo={g} {...accionesPiedra} />
-            ))}
-          </>
-        ) : null}
-        {cortadas.length > 0 ? (
-          <>
-            <h2 className="pt-3 text-sm font-semibold text-foreground">Cortados</h2>
+            {!cargando && !error && cortadas.length === 0 ? (
+              <div className="rounded-xl border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
+                No hay trabajos cortados en esta semana.
+              </div>
+            ) : null}
             {cortadas.map((a) => (
-              <BloqueAprobado key={`cortado-${a.aprobacionId}`} aprobacion={a} cortado />
+              <BloqueAprobado key={a.aprobacionId} aprobacion={a} cortado />
             ))}
           </>
-        ) : null}
+        )}
       </main>
 
       <Dialog open={porAprobar != null} onOpenChange={(o) => !o && !guardando && setPorAprobar(null)}>

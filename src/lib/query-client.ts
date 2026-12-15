@@ -31,7 +31,7 @@ export const queryKeys = {
   planificacion: ["planificacion"] as const,
   planEventos: (desde: string, hasta: string) => ["planificacion", "eventos", desde, hasta] as const,
   planCola: ["planificacion", "cola"] as const,
-  planSinMarcar: (hoy: string) => ["planificacion", "sinMarcar", hoy] as const,
+  planAtrasados: (hoy: string) => ["planificacion", "atrasados", hoy] as const,
   empleadosAsignables: ["empleados", "asignables"] as const,
   empleados: ["empleados"] as const,
   empleadosLista: ["empleados", "lista"] as const,

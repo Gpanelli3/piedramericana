@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { formatEntregadaEn, formatFechaCorta, otTituloDisplay } from "@/components/produccion/ot-ui";
 import { diasHastaEntrega, type OtProduccionItem } from "@/lib/produccion-api";
 import { avisoBachaPendiente } from "@/lib/bacha-reglas";
@@ -43,11 +42,6 @@ type Props = {
   /** Posición de la OT dentro de su venta (1, 2, 3…). */
   numero?: number;
   onVer: () => void;
-  primaryAction?: {
-    label: string;
-    onClick: () => void;
-    disabled?: boolean;
-  };
   extra?: ReactNode;
   /** Sin columna de acciones: la fila se abre tocándola. */
   conAcciones?: boolean;
@@ -77,7 +71,7 @@ function Aviso({ children, tono }: { children: ReactNode; tono: "rojo" | "ambar"
   );
 }
 
-export function OtListRow({ item, numero, onVer, primaryAction, extra, conAcciones = true }: Props) {
+export function OtListRow({ item, numero, onVer, extra, conAcciones = true }: Props) {
   const o = item.orden;
   const estado = o.estado as JobStatus;
   const entregada = estado === "done";
@@ -178,18 +172,6 @@ export function OtListRow({ item, numero, onVer, primaryAction, extra, conAccion
       {conAcciones ? (
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           {extra}
-          {primaryAction ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-8"
-              disabled={primaryAction.disabled}
-              onClick={primaryAction.onClick}
-            >
-              {primaryAction.label}
-            </Button>
-          ) : null}
         </div>
       ) : null}
     </div>

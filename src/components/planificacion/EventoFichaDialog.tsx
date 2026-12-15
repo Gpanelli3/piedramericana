@@ -78,7 +78,10 @@ export function EventoFichaDialog({
 
   const d = datosEvento(ev);
   const ot = ev.ot;
-  const cuandoRaw = `${format(parseISO(ev.fecha), "EEEE d 'de' MMMM", { locale: es })}${
+  const sinAgendar = !ev.fecha;
+  const cuandoRaw = sinAgendar
+    ? "Sin agendar"
+    : `${format(parseISO(ev.fecha), "EEEE d 'de' MMMM", { locale: es })}${
     ev.hora_desde ? ` · ${horaCorta(ev.hora_desde)}${ev.hora_hasta ? ` a ${horaCorta(ev.hora_hasta)}` : ""}` : " · Sin hora"
   }`;
   const cuando = cuandoRaw.charAt(0).toUpperCase() + cuandoRaw.slice(1);
@@ -168,6 +171,7 @@ export function EventoFichaDialog({
             </Fila>
           ) : null}
 
+          {sinAgendar ? null : (
           <Fila icono={<Users className="h-4 w-4" />} titulo="Quiénes van">
             {ev.empleados.length > 0 ? (
               <p>
@@ -188,6 +192,7 @@ export function EventoFichaDialog({
               <p className="text-xs text-rose-700 dark:text-rose-300">{textoChoque(choques)}</p>
             ) : null}
           </Fila>
+          )}
 
           {ot ? (
             <Fila icono={<Package className="h-4 w-4" />} titulo="Trabajo">
@@ -259,11 +264,19 @@ export function EventoFichaDialog({
             ) : null}
           </div>
         ) : (
-          <div className="flex justify-end pt-1">
-            <Button onClick={() => onEditar(ev)}>
-              <Pencil className="mr-1 h-4 w-4" />
-              {editarLabel}
-            </Button>
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
+            {ev.tipo === "medicion" && ev.medicion && ev.estado === "pendiente" ? (
+              <Button variant="outline" onClick={() => onVer(ev)}>
+                <Eye className="mr-1 h-4 w-4" />
+                Ver medición
+              </Button>
+            ) : null}
+            {sinAgendar ? null : (
+              <Button onClick={() => onEditar(ev)}>
+                <Pencil className="mr-1 h-4 w-4" />
+                {editarLabel}
+              </Button>
+            )}
           </div>
         )}
 

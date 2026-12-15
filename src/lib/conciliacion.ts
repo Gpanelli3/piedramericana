@@ -214,7 +214,8 @@ function conviene(a: Reparto, b: Reparto): boolean {
 /**
  * Arma la propuesta de una piedra: junta las piezas de todas las OTs medidas, sin importar
  * el cliente. Si juntarlas no ahorra nada, deja a cada OT con su plancha reservada.
- * `separadas`: grupos de OTs que se decidió no juntar. Vale mientras no entre una OT nueva.
+ * `separadas`: grupos de OTs que se decidió no juntar. Vale mientras no entre una OT nueva
+ * ni quede una sola.
  */
 export function conciliarPiedra(
   ots: OtConciliacion[],
@@ -257,8 +258,13 @@ export function conciliarPiedra(
     }
   }
 
+  // Si de las separadas queda una sola por cortar, se le vuelve a buscar un sobrante.
   const porSeparado =
-    elegido !== separado && separadas.some((ids) => medidas.every((o) => ids.includes(o.otId)));
+    elegido !== separado &&
+    separadas.some(
+      (ids) =>
+        medidas.every((o) => ids.includes(o.otId)) && (medidas.length > 1 || ids.length === 1),
+    );
   if (porSeparado) elegido = separado;
 
   return {

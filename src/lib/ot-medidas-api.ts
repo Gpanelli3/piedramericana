@@ -57,6 +57,9 @@ export type MedidasOtData = {
   moneda: "ars" | "usd";
   nroVersion: number;
   ordenKey: string | null;
+  /** Para ver el importe mientras se cambian las medidas (ver `calcularConMedidas`). */
+  payload: PresupuestoPayloadV1;
+  articulos: ArticuloConPrecio[];
 };
 
 function parsePayload(raw: unknown): PresupuestoPayloadV1 | null {
@@ -348,6 +351,8 @@ export async function fetchMedidasOt(
         moneda: presRes.data.moneda === "usd" ? "usd" : "ars",
         nroVersion: presRes.data.nro_version ?? 1,
         ordenKey,
+        payload,
+        articulos,
       },
       error: null,
     };
@@ -424,6 +429,8 @@ export async function fetchMedidasPresupuesto(
         moneda: presRes.data.moneda === "usd" ? "usd" : "ars",
         nroVersion: presRes.data.nro_version ?? 1,
         ordenKey: null,
+        payload,
+        articulos,
       },
       error: null,
     };
@@ -466,6 +473,71 @@ const EMPTY_GUARDAR: GuardarMedidasOtResult = {
 };
 
 /**
+ * Cómo queda el presupuesto con esas medidas, sin guardar nada.
+ * La usan la pantalla (importe en vivo) y el guardado, así siempre dan lo mismo.
+ */
+export function calcularConMedidas(o: {
+  payload: PresupuestoPayloadV1;
+  articulos: ArticuloConPrecio[];
+  items: MedidaItemPatch[];
+  ordenKey: string | null;
+  totalActual: number;
+}): { ordenes: PresupuestoPayloadV1["ordenes"]; m2: number; total: number } {
+  const { payload, ordenKey } = o;
+  const articulos = o.articulos.map((a) => ({ ...a, precio: a.precio ?? 0 }));
+  const itemsPatch = ordenKey
+    ? o.items.filter((i) => i.ordenKey === ordenKey)
+    : o.items;
+  const patchByKey = new Map(
+    itemsPatch.map((i) => [`${i.ordenKey}::${i.itemKey}`, i] as const),
+  );
+
+  const ordenes = payload.ordenes.map((orden) => {
+    if (ordenKey && orden.key !== ordenKey) return orden;
+    return {
+      ...orden,
+      items: orden.items.map((line) => {
+        const p = patchByKey.get(`${orden.key}::${line.key}`);
+        if (!p) return line;
+        return {
+          ...line,
+          altoM: p.altoM,
+          anchoM: p.anchoM,
+          cantidad: p.cantidad,
+        };
+      }),
+    };
+  });
+
+  const parametrosComerciales = {
+    articulos,
+    descuentoGlobalPct: payload.descuentoGlobalPct,
+    mMedicionGlobal: payload.mMedicionGlobal,
+    mEntregaGlobal: payload.mEntregaGlobal,
+    mColocacionGlobal: payload.mColocacionGlobal,
+    totalMecGlobal: payload.totalMecGlobal,
+  };
+  const comercialAntes = computePresupuestoComercial({
+    ordenes: payload.ordenes,
+    ...parametrosComerciales,
+  });
+  const comercialCalculado = computePresupuestoComercial({
+    ordenes,
+    ...parametrosComerciales,
+  });
+  return {
+    ordenes,
+    m2: comercialCalculado.m2,
+    // Se suma solo la diferencia de las líneas al total vigente: no se pierde lo acordado al aprobar.
+    total: totalConDiferenciaDeCalculo({
+      totalActual: o.totalActual,
+      calculoAnterior: comercialAntes.total,
+      calculoNuevo: comercialCalculado.total,
+    }),
+  };
+}
+
+/**
  * Aplica medidas, versiona el presupuesto y recalcula el total.
  * `ordenKey` limita el parche a una OT; si es null, aplica a todo el presupuesto.
  */
@@ -490,7 +562,7 @@ export async function aplicarMedidasAPresupuesto(opts: {
 
     const arts = await fetchArticulosPorIds(articuloIdsDePayload(payload));
     if (arts.error) return { ...EMPTY_GUARDAR, error: arts.error };
-    const articulos = arts.data.map((a) => ({ ...a, precio: a.precio ?? 0 }));
+    const articulos = arts.data;
 
     const moneda: "ars" | "usd" = presRes.data.moneda === "usd" ? "usd" : "ars";
     const nroActual = presRes.data.nro_version ?? 1;
@@ -524,55 +596,13 @@ export async function aplicarMedidasAPresupuesto(opts: {
       }
     }
 
-    const itemsPatch = ordenKey
-      ? opts.items.filter((i) => i.ordenKey === ordenKey)
-      : opts.items;
-    const patchByKey = new Map(
-      itemsPatch.map((i) => [`${i.ordenKey}::${i.itemKey}`, i] as const),
-    );
-
-    const ordenes = payload.ordenes.map((orden) => {
-      if (ordenKey && orden.key !== ordenKey) return orden;
-      return {
-        ...orden,
-        items: orden.items.map((line) => {
-          const p = patchByKey.get(`${orden.key}::${line.key}`);
-          if (!p) return line;
-          return {
-            ...line,
-            altoM: p.altoM,
-            anchoM: p.anchoM,
-            cantidad: p.cantidad,
-          };
-        }),
-      };
-    });
-
-    const parametrosComerciales = {
+    const { ordenes, m2, total } = calcularConMedidas({
+      payload,
       articulos,
-      descuentoGlobalPct: payload.descuentoGlobalPct,
-      mMedicionGlobal: payload.mMedicionGlobal,
-      mEntregaGlobal: payload.mEntregaGlobal,
-      mColocacionGlobal: payload.mColocacionGlobal,
-      totalMecGlobal: payload.totalMecGlobal,
-    };
-    const comercialAntes = computePresupuestoComercial({
-      ordenes: payload.ordenes,
-      ...parametrosComerciales,
+      items: opts.items,
+      ordenKey,
+      totalActual: totalAnterior,
     });
-    const comercialCalculado = computePresupuestoComercial({
-      ordenes,
-      ...parametrosComerciales,
-    });
-    // Se suma solo la diferencia de las líneas al total vigente: no se pierde lo acordado al aprobar.
-    const comercial = {
-      ...comercialCalculado,
-      total: totalConDiferenciaDeCalculo({
-        totalActual: totalAnterior,
-        calculoAnterior: comercialAntes.total,
-        calculoNuevo: comercialCalculado.total,
-      }),
-    };
 
     const trio = trioM2DeOrden({
       ordenKey,
@@ -585,8 +615,8 @@ export async function aplicarMedidasAPresupuesto(opts: {
     const nextPayload: PresupuestoPayloadV1 = {
       ...payload,
       ordenes,
-      materialM2Presupuesto: comercial.m2,
-      totalPresupuesto: comercial.total,
+      materialM2Presupuesto: m2,
+      totalPresupuesto: total,
     };
 
     const now = new Date().toISOString();
@@ -594,7 +624,7 @@ export async function aplicarMedidasAPresupuesto(opts: {
       .from("presupuestos")
       .update({
         payload: nextPayload as unknown as Json,
-        total: comercial.total,
+        total,
         nro_version: nroNuevo,
         updated_at: now,
       })
@@ -602,11 +632,11 @@ export async function aplicarMedidasAPresupuesto(opts: {
     if (upPres.error) return { ...EMPTY_GUARDAR, error: new Error(upPres.error.message) };
 
     // El cambio de precio por medición queda registrado en el historial del presupuesto.
-    if (Math.abs(comercial.total - totalAnterior) > 0.009) {
+    if (Math.abs(total - totalAnterior) > 0.009) {
       await registrarEventoPrecio({
         presupuestoId,
         tipo: "ajuste",
-        monto: comercial.total,
+        monto: total,
         moneda,
         meta: {
           motivo: "medicion",
@@ -642,7 +672,7 @@ export async function aplicarMedidasAPresupuesto(opts: {
       m2Anterior: trio.venta,
       m2Nuevo: trio.obra,
       totalAnterior,
-      totalNuevo: comercial.total,
+      totalNuevo: total,
       nroVersion: nroNuevo,
       moneda,
       ventaId: ventaRes.data?.id ?? null,

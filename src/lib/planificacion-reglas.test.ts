@@ -4,8 +4,6 @@ import {
   choquesDePersonas,
   claveDia,
   compararEventosDelDia,
-  contarEntregasSinMarcar,
-  esSinMarcar,
   horaHastaPorDefecto,
   motivoNoTildarEntrega,
   promesaVencida,
@@ -86,23 +84,6 @@ describe("motivoNoTildarEntrega", () => {
     expect(puedeTildarEntrega({ ...base, bloqueada: true })).toBe(false);
     expect(puedeTildarEntrega({ ...base, pausada: true })).toBe(false);
     expect(puedeTildarEntrega({ ...base, estado: "done" })).toBe(false);
-  });
-});
-
-describe("entregas sin marcar", () => {
-  const hoy = "2026-11-20";
-  it("cuenta solo entregas pendientes de días pasados", () => {
-    const eventos = [
-      { tipo: "entrega", estado: "pendiente", fecha: "2026-11-19" },
-      { tipo: "entrega", estado: "hecho", fecha: "2026-11-18" },
-      { tipo: "entrega", estado: "pendiente", fecha: "2026-11-20" },
-      { tipo: "tarea", estado: "pendiente", fecha: "2026-11-10" },
-      { tipo: "entrega", estado: "cancelado", fecha: "2026-11-10" },
-    ];
-    expect(contarEntregasSinMarcar(eventos, hoy)).toBe(1);
-  });
-  it("hoy todavía no cuenta como sin marcar", () => {
-    expect(esSinMarcar({ estado: "pendiente", fecha: hoy }, hoy)).toBe(false);
   });
 });
 

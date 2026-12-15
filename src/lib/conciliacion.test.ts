@@ -228,6 +228,14 @@ describe("cortar por separado", () => {
     expect(conciliarPiedra([a, b], stock, [["a", "b", "c"]]).porSeparado).toBe(true);
   });
 
+  it("si queda una sola, vuelve a proponer el sobrante, salvo que ya se haya decidido que no", () => {
+    const conRetazo = [...stock, slab("R", 130, 70, true)];
+    const g = conciliarPiedra([a], conRetazo, [["a", "b"]]);
+    expect(g).toMatchObject({ porSeparado: false, ahorra: true });
+    expect(g.cortes[0]!.plancha.chapaId).toBe("R");
+    expect(conciliarPiedra([a], conRetazo, [["a", "b"], ["a"]]).porSeparado).toBe(true);
+  });
+
   it("no marca nada si juntarlas no ahorraba", () => {
     expect(conciliarPiedra([a], stock, [["a", "b"]]).porSeparado).toBe(false);
   });

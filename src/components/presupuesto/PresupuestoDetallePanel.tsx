@@ -517,7 +517,7 @@ export function PresupuestoDetallePanel({
                         <span className="text-sm font-medium text-amber-800">Enviado</span>
                       ) : null}
                     </div>
-                    {aprobado ? (
+                    {aprobado && !conformidad ? (
                       <p className="flex items-center gap-1.5 text-sm text-emerald-800">
                         <Check className="h-4 w-4" />
                         Aprobado
@@ -787,9 +787,9 @@ export function PresupuestoDetallePanel({
                     </h3>
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="accent"
                       size="sm"
-                      className="h-8 gap-1.5 text-orange-700 hover:text-orange-800"
+                      className="h-8 gap-1.5"
                       disabled={subiendo}
                       onClick={() => fileInputRef.current?.click()}
                     >
@@ -857,7 +857,8 @@ export function PresupuestoDetallePanel({
             <div className="shrink-0 border-t bg-stone-50 px-5 py-3 space-y-2">
               <Button
                 type="button"
-                className="w-full h-11 gap-2 bg-orange-600 text-white hover:bg-orange-700"
+                variant="accent"
+                className="w-full h-11 gap-2"
                 onClick={() => onAprobar(fila.id)}
               >
                 <Check className="h-4 w-4" />

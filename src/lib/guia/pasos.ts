@@ -48,7 +48,7 @@ export const DESCRIPCION_MODULOS: Partial<Record<WorkspaceTab, { titulo: string;
   },
   produccion: {
     titulo: "Órdenes de Trabajo",
-    texto: "Cada trabajo en el taller, paso a paso: corte, producción, instalación y entrega.",
+    texto: "Cada trabajo en el taller, paso a paso: corte, producción, logística y entrega.",
   },
   conciliacion: {
     titulo: "Conciliación",
@@ -200,7 +200,7 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
       elemento: '[data-guia="planificacion-cola"]',
       titulo: "Por agendar",
       texto:
-        "Lo que todavía no tiene fecha. Arrastralo a un día para agendarlo. Si algo se posterga, arrastralo de vuelta acá.",
+        "Lo que todavía no tiene fecha. Arrastralo a un día para agendarlo. Si algo se posterga, arrastralo de vuelta acá. Lo que quedó sin hacer en días pasados aparece arriba, en Atrasados: marcalo como hecho o pasalo a otro día.",
       lado: "right",
       opcional: true,
     },
@@ -208,7 +208,7 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
       elemento: '[data-guia="planificacion-colores"]',
       titulo: "Colores",
       texto:
-        "El color dice cómo se entrega: retira en fábrica, con logística o con colocación. Si quedó una entrega vencida sin marcar, también se avisa acá.",
+        "El color dice cómo se entrega: retira en fábrica, con logística o con colocación.",
       lado: "bottom",
     },
     {
@@ -411,6 +411,12 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
       lado: "bottom",
     },
     {
+      elemento: '[data-guia="conciliacion-pestanas"]',
+      titulo: "Pendientes y Cortados",
+      texto: "En Pendientes está lo que falta cortar. En Cortados, todo lo que se cortó esa semana.",
+      lado: "bottom",
+    },
+    {
       elemento: '[data-guia="conciliacion-piedra"]',
       titulo: "Cada piedra",
       texto:
@@ -430,7 +436,7 @@ export const GUIAS_MODULO: Partial<Record<WorkspaceTab, PasoGuia[]>> = {
       elemento: '[data-guia="conciliacion-hoja"]',
       titulo: "Hoja de corte",
       texto:
-        "El dibujo con las medidas, listo para imprimir y llevar al taller. Cuando el corte está hecho, queda abajo, en Cortados.",
+        "El dibujo con las medidas, listo para imprimir y llevar al taller. Cuando el corte está hecho, pasa a Cortados.",
       lado: "top",
       opcional: true,
     },

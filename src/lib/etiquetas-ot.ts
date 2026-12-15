@@ -31,13 +31,13 @@ export function chipClaseEtapaOt(
 }
 
 /**
- * Subestados: Medición (módulo propio, todavía no es OT) → Corte → Producción → Instalaciones.
+ * Subestados: Medición (módulo propio, todavía no es OT) → Corte → Producción → Logística.
  */
 export const ETAPA_OT_LABELS = {
   medicion: "Medición",
   corte: "Corte",
   produccion: "Producción",
-  despacho: "Instalaciones",
+  despacho: "Logística",
 } as const;
 
 export type EtapaOtLabelKey = keyof typeof ETAPA_OT_LABELS;

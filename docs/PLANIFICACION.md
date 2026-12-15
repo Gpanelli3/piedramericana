@@ -21,7 +21,7 @@ Decisiones tomadas (20/11/2026):
 ### Lo que ya existe
 
 - **`ordenes_trabajo.fecha_programada`** (solo día): sale de `fechaEntrega` de la OT en el wizard, o de `logistica.fechaEntrega` del presupuesto como respaldo. Es la **fecha prometida al cliente**.
-- **`ordenes_trabajo.etapa`**: `medicion → corte → produccion → despacho`. "Instalaciones" = `despacho`.
+- **`ordenes_trabajo.etapa`**: `medicion → corte → produccion → despacho`. "Logística" = `despacho`.
 - **`ordenes_trabajo.estado = 'done'`**: OT entregada (`marcarOtEntregada`).
 - **`presupuesto_mediciones`**: `fecha_programada`, `medido_por`, `estado` (`listo_para_medir`, `medido`…).
 - **Payload del presupuesto**: `mEntregaGlobal` y `mColocacionGlobal` (servicios cargados), dirección de obra por OT y teléfono.

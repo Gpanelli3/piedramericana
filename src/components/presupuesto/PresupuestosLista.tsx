@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -110,13 +111,20 @@ function CeldaEstado({
   entregada: boolean;
   medicion: MedicionEstado;
 }) {
-  const detalle = aConfirmar
-    ? "Confirmar con el cliente"
-    : entregada
-      ? "Entregada"
-      : medicion !== "sin_solicitar"
-        ? etiquetaMedicionEstado(medicion)
-        : null;
+  // El importe cambió al medir: hasta que el cliente lo acepte no se muestra como "Aprobado".
+  if (aConfirmar) {
+    return (
+      <Badge className="gap-1.5 bg-accent font-semibold text-accent-foreground">
+        <TriangleAlert aria-hidden />
+        Confirmar con el cliente
+      </Badge>
+    );
+  }
+  const detalle = entregada
+    ? "Entregada"
+    : medicion !== "sin_solicitar"
+      ? etiquetaMedicionEstado(medicion)
+      : null;
   return (
     <div className="flex flex-col items-start gap-1">
       <Badge
@@ -132,11 +140,7 @@ function CeldaEstado({
         <span
           className={cn(
             "pl-2.5 text-xs",
-            aConfirmar
-              ? "font-medium text-warning-strong"
-              : entregada
-                ? "font-medium text-success-strong"
-                : "text-muted-foreground",
+            entregada ? "font-medium text-success-strong" : "text-muted-foreground",
           )}
         >
           {detalle}

@@ -1,20 +1,25 @@
 "use client";
 
 import { useMemo, useState, type DragEvent } from "react";
-import { AlertTriangle, ChevronDown, ChevronRight, GripVertical, Inbox, MapPin, Phone, Ruler, Search } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { es } from "date-fns/locale";
+import { AlertTriangle, ChevronDown, ChevronRight, CircleCheck, GripVertical, Inbox, MapPin, Phone, Ruler, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { chipClaseEtapaOt, etiquetaEtapaOt } from "@/lib/etiquetas-ot";
 import { avisoPromesa, coalesceTipoEntrega, diaDesdeIso, etiquetaTipoEntrega } from "@/lib/planificacion-reglas";
-import type { ColaPlanificacion } from "@/lib/planificacion-api";
+import type { ColaPlanificacion, PlanEvento } from "@/lib/planificacion-api";
 import type { OtProduccionItem, VentaGrupoOt } from "@/lib/produccion-api";
 import type { MedicionColaItem } from "@/lib/medicion-api";
 import { otTituloDisplay } from "@/components/produccion/ot-ui";
+import { datosEvento, etiquetaHecho, motivoNoTildar } from "@/components/planificacion/PlanEventoCard";
 import {
   COLOR_MEDICION,
   COLOR_TIPO_ENTREGA,
   esDragPlan,
   getDragPayload,
+  horaCorta,
   setDragPayload,
   type PlanDragPayload,
 } from "@/components/planificacion/plan-ui";
@@ -23,6 +28,9 @@ type Orden = "antiguedad" | "promesa";
 
 type Props = {
   cola: ColaPlanificacion;
+  /** Lo agendado para días que ya pasaron y nadie marcó. */
+  atrasados: PlanEvento[];
+  busyId: string | null;
   loading: boolean;
   hoy: string;
   mostrarEntregas: boolean;
@@ -30,6 +38,9 @@ type Props = {
   /** Soltar un evento agendado sobre la cola lo desagenda. */
   onSoltarEvento: (eventoId: string) => void;
   onVerOt: (item: OtProduccionItem) => void;
+  onVerMedicion: (item: MedicionColaItem) => void;
+  onTildarAtrasado: (ev: PlanEvento) => void;
+  onAbrirAtrasado: (ev: PlanEvento) => void;
 };
 
 function textoBusqueda(item: OtProduccionItem): string {
@@ -54,12 +65,17 @@ function promesaDeGrupo(g: VentaGrupoOt): string {
 
 export function PlanificacionCola({
   cola,
+  atrasados,
+  busyId,
   loading,
   hoy,
   mostrarEntregas,
   mostrarMediciones,
   onSoltarEvento,
   onVerOt,
+  onVerMedicion,
+  onTildarAtrasado,
+  onAbrirAtrasado,
 }: Props) {
   const [q, setQ] = useState("");
   const [orden, setOrden] = useState<Orden>("antiguedad");
@@ -90,7 +106,19 @@ export function PlanificacionCola({
     );
   }, [cola.mediciones, busq, mostrarMediciones]);
 
-  const total = grupos.reduce((acc, g) => acc + g.ots.length, 0) + mediciones.length;
+  const atrasadosVisibles = useMemo(
+    () =>
+      busq
+        ? atrasados.filter((ev) => {
+            const d = datosEvento(ev);
+            return [d.titulo, d.linea, d.sub, d.direccion].join(" ").toLowerCase().includes(busq);
+          })
+        : atrasados,
+    [atrasados, busq],
+  );
+
+  const total =
+    grupos.reduce((acc, g) => acc + g.ots.length, 0) + mediciones.length + atrasadosVisibles.length;
 
   const toggle = (id: string) =>
     setAbiertos((prev) => {
@@ -109,7 +137,10 @@ export function PlanificacionCola({
     e.preventDefault();
     setDropActivo(false);
     const p = getDragPayload(e);
-    if (p?.kind === "evento") onSoltarEvento(p.eventoId);
+    if (p?.kind !== "evento") return;
+    // Una tarea no vuelve a la cola: soltarla en su misma columna la haría desaparecer.
+    if (atrasados.some((ev) => ev.id === p.eventoId && ev.tipo === "tarea")) return;
+    onSoltarEvento(p.eventoId);
   };
 
   return (
@@ -165,8 +196,35 @@ export function PlanificacionCola({
           </p>
         ) : null}
 
+        {atrasadosVisibles.length > 0 ? (
+          <section
+            className="overflow-hidden rounded-lg border border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950"
+            aria-label="Atrasados"
+            data-guia="planificacion-atrasados"
+            // Soltar acá mismo no hace nada: sacarle la fecha es soltarlo más abajo, en la lista.
+            onDragOver={(e) => e.stopPropagation()}
+          >
+            <h3 className="flex items-center gap-1.5 px-2.5 py-2 text-xs font-bold text-rose-800 dark:text-rose-200">
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+              Atrasados
+              <span className="ml-auto tabular-nums">{atrasadosVisibles.length}</span>
+            </h3>
+            <div className="divide-y divide-border border-t border-rose-200 dark:border-rose-800">
+              {atrasadosVisibles.map((ev) => (
+                <TarjetaAtrasado
+                  key={ev.id}
+                  evento={ev}
+                  busy={busyId === ev.id}
+                  onTildar={() => onTildarAtrasado(ev)}
+                  onAbrir={() => onAbrirAtrasado(ev)}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
+
         {mediciones.map((m) => (
-          <TarjetaMedicion key={m.medicion.id} item={m} />
+          <TarjetaMedicion key={m.medicion.id} item={m} onVer={() => onVerMedicion(m)} />
         ))}
 
         {grupos.map((g) => {
@@ -266,12 +324,70 @@ function TarjetaOt({ item, hoy, onVer }: { item: OtProduccionItem; hoy: string; 
   );
 }
 
-function TarjetaMedicion({ item }: { item: MedicionColaItem }) {
+function TarjetaAtrasado({
+  evento: ev,
+  busy,
+  onTildar,
+  onAbrir,
+}: {
+  evento: PlanEvento;
+  busy: boolean;
+  onTildar: () => void;
+  onAbrir: () => void;
+}) {
+  const d = datosEvento(ev);
+  const motivo = motivoNoTildar(ev);
+  // Con una sola persona asignada, soltarlo en la columna de otra (vista Equipos) la reemplaza.
+  const desde = ev.empleados.length > 1 ? {} : { desdeEmpleadoId: ev.empleados[0]?.id ?? null };
+  return (
+    <div
+      draggable
+      onDragStart={(e) => setDragPayload(e, { kind: "evento", eventoId: ev.id, ...desde })}
+      className={cn("cursor-grab border-l-4 bg-background px-2.5 py-2 active:cursor-grabbing", d.color.borde)}
+    >
+      <div className="flex items-center gap-1.5">
+        <span className={cn("flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold", d.color.chip)}>
+          {d.icono}
+          {ev.tipo === "entrega" ? "Entrega" : d.etiqueta}
+        </span>
+        <button type="button" onClick={onAbrir} className="min-w-0 truncate text-left text-sm font-semibold hover:underline">
+          {d.titulo}
+        </button>
+      </div>
+      {d.linea ? <p className="mt-0.5 truncate text-xs text-muted-foreground">{d.linea}</p> : null}
+      <div className="mt-1 flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-rose-700 dark:text-rose-300">
+          Era el {format(parseISO(ev.fecha), "EEE d/M", { locale: es })}
+          {ev.hora_desde ? ` · ${horaCorta(ev.hora_desde)}` : ""}
+        </p>
+        {motivo ? null : (
+          <Button type="button" size="sm" variant="outline" className="h-8 shrink-0 text-xs" disabled={busy} onClick={onTildar}>
+            <CircleCheck className="h-3.5 w-3.5" aria-hidden />
+            {etiquetaHecho(ev)}
+          </Button>
+        )}
+      </div>
+      {motivo ? <p className="mt-0.5 text-[11px] text-muted-foreground">{motivo}</p> : null}
+    </div>
+  );
+}
+
+function TarjetaMedicion({ item, onVer }: { item: MedicionColaItem; onVer: () => void }) {
   return (
     <div
       draggable
       onDragStart={(e) => setDragPayload(e, { kind: "medicion", medicionId: item.medicion.id })}
+      onClick={onVer}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        onVer();
+      }}
+      role="button"
+      tabIndex={0}
+      aria-label={`Medición: ${item.cliente}`}
       className={cn(
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         "cursor-grab rounded-lg border border-l-4 border-border bg-background px-2.5 py-2 active:cursor-grabbing",
         COLOR_MEDICION.borde,
       )}
