@@ -356,7 +356,7 @@ export async function registrarMovimientoPorCobro(opts: {
   }
   const metodo = normalizarMetodoLibro(opts.metodo);
   const acreditacion: AcreditacionMovimiento =
-    opts.acreditacion ?? (metodo === "tarjeta" ? "pendiente" : "no_aplica");
+    opts.acreditacion ?? "no_aplica";
   const { data, error } = await supabase
     .from("movimientos_caja")
     .insert({

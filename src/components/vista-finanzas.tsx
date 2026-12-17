@@ -261,7 +261,6 @@ function FinanzasShell({
             suppliersById={suppliersById}
             onAbrirMovimiento={setMovimientoDetalle}
             recargaKey={recargaKey}
-            onAcreditado={() => void recargarYAvisar()}
           />
         ) : null}
         {seccion === "disponibilidad" ? (

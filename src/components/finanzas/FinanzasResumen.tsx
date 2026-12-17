@@ -18,18 +18,14 @@ import { queryKeys } from "@/lib/query-client";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   listMovimientos,
-  listTarjetaPendiente,
   resolverContrapartesMovimientos,
   resumenCajaDelDia,
-  resumenMesPorMetodo,
   resumenPorCobrar,
   resumenPorPagarMes,
-  etiquetaMetodo,
   type ContraparteInfo,
   type CuentaFinancieraRow,
   type MovimientoCajaRow,
   type SaldoCuentaRow,
-  type SaldoMesPorMetodo,
 } from "@/lib/finanzas-api";
 import type { FinanzasSeccion } from "@/types/workspace";
 import {
@@ -79,7 +75,6 @@ const SIN_MOVIMIENTOS: MovimientoCajaRow[] = [];
 const SIN_CONTRAPARTES = new Map<string, ContraparteInfo>();
 const POR_COBRAR_VACIO = { usd: 0, ars: 0, ventasConSaldo: 0 };
 const POR_PAGAR_VACIO = { ars: 0, usd: 0, cantidad: 0 };
-const SIN_MES_METODO: SaldoMesPorMetodo[] = [];
 
 export function FinanzasResumen({
   saldos,
@@ -100,16 +95,14 @@ export function FinanzasResumen({
         if (m.error) toast.error(m.error.message);
         return { movimientos: m.data, contrapartes: await resolverContrapartesMovimientos(m.data) };
       })();
-      const [movs, r, cob, pag, mes, tar] = await Promise.all([
+      const [movs, r, cob, pag] = await Promise.all([
         movsConNombres,
         resumenCajaDelDia(hoy),
         resumenPorCobrar(),
         resumenPorPagarMes(hoy),
-        resumenMesPorMetodo(hoy),
-        listTarjetaPendiente(),
       ]);
       // Como antes: si falla una parte se avisa y el resto del resumen se muestra igual.
-      for (const e of [r.error, cob.error, pag.error, mes.error, tar.error]) {
+      for (const e of [r.error, cob.error, pag.error]) {
         if (e) toast.error(e.message);
       }
       return {
@@ -117,8 +110,6 @@ export function FinanzasResumen({
         resumenDia: r.data,
         porCobrar: cob.data,
         porPagar: pag.data,
-        mesMetodo: mes.data,
-        tarjetaPendiente: tar.data.length,
       };
     },
   });
@@ -128,8 +119,6 @@ export function FinanzasResumen({
   const resumenDia = d?.resumenDia ?? null;
   const porCobrar = d?.porCobrar ?? POR_COBRAR_VACIO;
   const porPagar = d?.porPagar ?? POR_PAGAR_VACIO;
-  const mesMetodo = d?.mesMetodo ?? SIN_MES_METODO;
-  const tarjetaPendiente = d?.tarjetaPendiente ?? 0;
   const cargando = resumenQuery.isPending && resumenQuery.fetchStatus !== "idle";
 
   const totales = useMemo(() => totalesPorMoneda(saldos), [saldos]);
@@ -160,7 +149,7 @@ export function FinanzasResumen({
                 <p className="text-xl font-semibold tabular-nums tracking-tight">
                   {cargandoSaldos ? "…" : totalGrande(totales.ars, "ars")}
                 </p>
-                <p className="text-sm font-semibold tabular-nums text-muted-foreground">
+                <p className="text-xl font-semibold tabular-nums tracking-tight">
                   {cargandoSaldos ? "" : totalGrande(totales.usd, "usd")}
                 </p>
               </div>
@@ -208,10 +197,15 @@ export function FinanzasResumen({
               <CardContent className="p-3">
                 <p className="text-[11px] font-medium text-muted-foreground">Por cobrar</p>
                 <p className="mt-1 text-lg font-semibold tabular-nums">
-                  {cargando ? "…" : formatMonto(porCobrar.usd, "usd")}
+                  {cargando
+                    ? "…"
+                    : porCobrar.ars > 0 || porCobrar.usd === 0
+                      ? formatMonto(porCobrar.ars, "ars")
+                      : formatMonto(porCobrar.usd, "usd")}
                 </p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   {porCobrar.ventasConSaldo} {porCobrar.ventasConSaldo === 1 ? "venta con saldo" : "ventas con saldo"}
+                  {porCobrar.ars > 0 && porCobrar.usd > 0 ? ` · + ${formatMonto(porCobrar.usd, "usd")}` : ""}
                 </p>
               </CardContent>
             </Card>
@@ -302,46 +296,6 @@ export function FinanzasResumen({
           </CardContent>
         </Card>
       </div>
-
-      {tarjetaPendiente > 0 ? (
-        <button
-          type="button"
-          onClick={() => onGoto("movimientos")}
-          className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-xs text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200"
-        >
-          Hay {tarjetaPendiente} cobro{tarjetaPendiente === 1 ? "" : "s"} con tarjeta pendiente
-          {tarjetaPendiente === 1 ? "" : "s"} de acreditar.
-        </button>
-      ) : null}
-
-      <Card className="gap-0 py-0">
-        <CardContent className="p-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold">Saldo de caja por forma de pago</p>
-            <p className="text-xs text-muted-foreground">Este mes</p>
-          </div>
-          {mesMetodo.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              {cargando ? "Cargando…" : "Sin movimientos este mes."}
-            </p>
-          ) : (
-            <ul className="mt-1">
-              {mesMetodo.map((row) => (
-                <li
-                  key={`${row.metodo}-${row.moneda}`}
-                  className="flex items-center justify-between gap-3 py-1.5 text-[13px]"
-                >
-                  <span>
-                    {etiquetaMetodo(row.metodo)}{" "}
-                    <span className="uppercase text-muted-foreground">{row.moneda}</span>
-                  </span>
-                  <span className="tabular-nums">{formatMonto(row.neto, row.moneda)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

@@ -40,7 +40,6 @@ import {
   formatFechaCorta,
   formatMonto,
 } from "@/components/finanzas/finanzas-helpers";
-import { FinanzasTarjetaPendiente } from "@/components/finanzas/FinanzasTarjetaPendiente";
 import { cn } from "@/lib/utils";
 import { queryKeys } from "@/lib/query-client";
 import { datosOError, useListaEnCache } from "@/hooks/useListaEnCache";
@@ -58,7 +57,6 @@ type Props = {
   suppliersById: Map<string, string>;
   onAbrirMovimiento: (m: MovimientoCajaRow) => void;
   recargaKey: number;
-  onAcreditado: () => void;
 };
 
 function coincideTipo(m: MovimientoCajaRow, filtro: FiltroTipo): boolean {
@@ -72,7 +70,6 @@ export function FinanzasMovimientos({
   cuentas,
   suppliersById,
   onAbrirMovimiento,
-  onAcreditado,
 }: Props) {
   const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>("todos");
   const [filtroCuenta, setFiltroCuenta] = useState("todas");
@@ -128,7 +125,6 @@ export function FinanzasMovimientos({
 
   return (
     <div className="space-y-4">
-      <FinanzasTarjetaPendiente onAcreditado={onAcreditado} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Tabs value={filtroTipo} onValueChange={(v) => setFiltroTipo(v as FiltroTipo)}>
           <TabsList data-guia="filtro-tipo">

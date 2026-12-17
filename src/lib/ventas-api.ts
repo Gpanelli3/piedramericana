@@ -3,7 +3,6 @@ import { otMasAtrasada } from "@/lib/etiquetas-ot";
 import {
   adjuntarComprobanteMovimiento,
   listCuentasActivas,
-  normalizarMetodoLibro,
   registrarMovimientoPorCobro,
   sugerirCuentaPorMetodo,
   type ConceptoMovimiento,
@@ -918,7 +917,6 @@ export async function registrarPagoSena(opts: {
   if (pIns.error) return { error: new Error(pIns.error.message) };
 
   if (cuentaId && pIns.data?.id && ret.neto > 0) {
-    const metodoLibro = normalizarMetodoLibro(opts.metodo);
     const mov = await registrarMovimientoPorCobro({
       cuentaId,
       pagoId: pIns.data.id,
@@ -928,7 +926,8 @@ export async function registrarPagoSena(opts: {
       metodo: opts.metodo,
       descripcion: `Cobro ${presCast.numero} · ${opts.metodo}`,
       created_by: opts.created_by ?? null,
-      acreditacion: metodoLibro === "tarjeta" ? "pendiente" : "no_aplica",
+      // La tarjeta entra directo a su cuenta: no se lleva la acreditación aparte.
+      acreditacion: "no_aplica",
       concepto: opts.concepto ?? "trabajo",
     });
     if (mov.error) return { error: mov.error };

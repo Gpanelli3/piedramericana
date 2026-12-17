@@ -208,11 +208,17 @@ export function VistaReportes() {
                   />
                   <ReportesKpiCard
                     label="Por cobrar"
-                    value={resumen ? formatUsd(resumen.porCobrarUsd) : "…"}
+                    value={
+                      !resumen
+                        ? "…"
+                        : resumen.porCobrarUsd > 0 || resumen.porCobrarArs === 0
+                          ? formatUsd(resumen.porCobrarUsd)
+                          : formatArs(resumen.porCobrarArs)
+                    }
                     hint={
                       resumen
                         ? `${resumen.clientesConSaldo} cliente${resumen.clientesConSaldo === 1 ? "" : "s"}${
-                            resumen.porCobrarArs > 0
+                            resumen.porCobrarArs > 0 && resumen.porCobrarUsd > 0
                               ? ` · + ${formatArs(resumen.porCobrarArs)} ARS`
                               : ""
                           }`
